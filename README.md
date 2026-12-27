@@ -4,6 +4,7 @@
   <a href="#will-it-work-with-my-character">Will it work?</a> ·
   <a href="#install">Install</a> ·
   <a href="#using-it">Using it</a> ·
+  <a href="docs/IMPORTER.md">Importer</a> ·
   <a href="#settings">Settings</a> ·
   <a href="#what-the-log-is-for">The log</a> ·
   <a href="#troubleshooting">Troubleshooting</a> ·
@@ -14,8 +15,10 @@
 
 <p align="center">
   <a href="https://github.com/Everest3111/VicePhysics/releases/tag/v0.14.0"><img src="https://img.shields.io/badge/release-v0.14.0-2ea44f" alt="Release: v0.14.0"></a>
-  <a href="https://github.com/Everest3111/VicePhysics/releases/tag/v0.15.0-rc5"><img src="https://img.shields.io/badge/pre--release-v0.15.0--rc5-orange" alt="Pre-release: v0.15.0-rc5"></a>
+  <a href="https://github.com/Everest3111/VicePhysics/releases/tag/v0.15.0-rc6"><img src="https://img.shields.io/badge/pre--release-v0.15.0--rc6-orange" alt="Pre-release: v0.15.0-rc6"></a>
 </p>
+
+<p align="center"><img src="docs/importer-preview.gif" width="640" alt="A blue and a pink dummy standing, walking and running with their bones shown, the tails, ears and hair moving"></p>
 
 <p align="center"><img src="docs/preview.gif" width="640" alt="Two furry characters standing on a street at night, their tails, ears and hair moving"></p>
 
@@ -24,21 +27,23 @@ VicePeds puts your character into the game. VicePhysics makes the rest of them m
 The game only knows how to animate people, so a tail or long ears stay stiff as a board, the eyes stare straight ahead, a muzzle blocks
 the view in first person, and a burger stops short of the mouth. This plugin takes care of all of it, live while you play, with sliders to make it yours.
 
+New: the **[VicePhysics Importer](docs/IMPORTER.md)** puts your own character into the game and finds its tail, ears and hair for you, with two dummies to build on.
+
 > Downloads are under [Releases](https://github.com/Everest3111/VicePhysics/releases).
 > This page describes the pre-release. The moving eyes, the facial expressions and what belongs to them aren't in 0.14.0, and some defaults were different there.
 > VicePhysics is its own project. It isn't part of VicePeds or made by its authors.
 
-> **Coming from 0.15.0-rc4? Please update.** That version can crash the game while its log is on, and all versions before 0.15.0-rc5 moved the
+> **Coming from 0.15.0-rc4 or older? Please update.** 0.15.0-rc4 can crash the game while its log is on, and all versions before 0.15.0-rc5 moved the
 > tail the wrong way in turns and runs. Both are fixed. What still needs testing is in [Known issues](KNOWN-ISSUES.md).
 
 > **Made for furry avatars,** and tested with one in Jason's and one in Lucia's place.
-> **Bring your own character (BYOC) is experimental:** others can work, but need some preparation first. See
+> **Bring your own character (BYOC) is experimental:** the [importer](docs/IMPORTER.md) does most of the preparation now, but is new itself. See
 > [Will it work with my character?](#will-it-work-with-my-character)
 
 > **Facial expressions are experimental and still being worked on.** So far they only work on the two characters this was made with. See
 > [Facial expressions](#facial-expressions-experimental)
 
-> **Story mode only,** with your own copy of the game. There are no game files and no character models here.
+> **Story mode only,** with your own copy of the game. There are no game files here, and no characters apart from the two plain dummies.
 
 ## What it does
 
@@ -57,7 +62,7 @@ the view in first person, and a burger stops short of the mouth. This plugin tak
 | --- | --- |
 | **Blinking** | The eyes blink when the game has the original character blink, and by themselves when it doesn't |
 | **Looking around** | The pupils jump from place to place and look into your turns, and the eyelids go along with them |
-| **Closing** | The eyes shut when the game shuts the original's, for example asleep. With **Close Eyes When Down** on they also shut when you are knocked down or lie still |
+| **Closing** | The eyes shut when the game shuts the original's, for example asleep. Two switches also shut them when you are knocked down, or lie still |
 | **Following the game** | The eyes turn to where the game wants your character to look, for example at somebody they talk to |
 
 <h4 id="facial-expressions-experimental">Facial expressions (experimental, still being worked on)</h4>
@@ -82,12 +87,13 @@ Don't like it? Switch **Expressions** off, or turn **Strength** down.
 | **Eating and drinking** | The hand goes all the way to your character's mouth, not to where a person's would be |
 | **Phone** | On foot the view goes to first person while you look at the phone, and back when you put it away. Calls, scanning with the phone's camera and gadgets like the key cloner keep your normal view |
 
-**Clothes and wings to switch** (new, for a character in Lucia's place whose model was made for them)
+**Clothes and wings to switch** (for a character whose model was made for them)
 
 | Switch | What it does |
 | --- | --- |
 | **Lucia's Clothes** | Changes between two outfits while you play. Both are in the model, each on spare bones of its own. The one worn follows the body, the other is shrunk to almost nothing inside the chest, so nothing has to load |
 | **Lucia's Wings** | Wings on or off. They hang on six spare bones, three on each side |
+| **Jason's Jacket, Lucia's Sweater** (new) | One piece of clothing on or off while you play. The body under it is in the model too |
 
 On other characters these switches do nothing. There is no guide yet for making such a model.
 
@@ -99,11 +105,15 @@ Tails, ears, hair and eyes also move on the other lead when they stand by, and i
 
 So far only two furry avatars have been tested. Bringing your own character is **experimental**: expect to edit the model and to write a small settings file for it. If you try one, open an issue and tell how it went.
 
-**A character straight from the VicePeds importer won't get a moving tail or ears by itself.** The model has to be prepared first:
+**The easy way is the [VicePhysics Importer](docs/IMPORTER.md):** it finds the tail, ears and hair of your model by their bones and writes the settings file for you. The
+import is tested, but a character made with it hasn't been played in the game yet, so please tell how yours goes.
+
+A character straight from the VicePeds importer won't get a moving tail or ears by itself:
 
 | Your character | What you get |
 | --- | --- |
-| In **Jason's or Lucia's place**, with the tail joints from [docs/MODELS.md](docs/MODELS.md) | A moving tail. Its shape is read from the model |
+| In Jason's or Lucia's place through the **[VicePhysics Importer](docs/IMPORTER.md)**, with bones in its tail, ears and hair | Moving tail, ears and hair. New, not tried in the game yet |
+| Prepared by hand, in **Jason's or Lucia's place**, with the tail joints from [docs/MODELS.md](docs/MODELS.md) | A moving tail. Its shape is read from the model |
 | The same, with ear and hair joints **and a [settings file](docs/MODELS.md#the-settings-file)** with its numbers | Moving ears and hair too. The file hasn't been tried in the game yet |
 | The same, with eye bones and their lines in the settings file | Moving eyes and blinking too. New in 0.15.0; for other characters not tried in the game yet |
 | Your own character's **facial expressions** | Not yet. Everything else works without them |
@@ -118,15 +128,16 @@ tail.
 | Needed | Details |
 | --- | --- |
 | The game | The Xbox Series version, build **1.0.2.1**. With any other version the plugin does nothing |
-| [ViceHook](https://github.com/0x000NULL/vicehook) | Loads the plugin. Built with the SDK of **0.29.2**, last played with **0.33.0** |
+| [ViceHook](https://github.com/0x000NULL/vicehook) | Loads the plugin. Built with the SDK of **0.29.2**, last played with **0.35.0** |
 | [VicePeds](https://github.com/FrosttysBots/VicePeds) | Puts your character into the game |
-| [Kerosene](https://github.com/ACDevkit/Kerosene) | Optional, for the settings menu. Last played with 0.15.0 |
+| [Kerosene](https://github.com/ACDevkit/Kerosene) | Optional, for the settings menu and **Show Bones**. Last played with 0.15.0 |
+| [VicePhysics Importer](docs/IMPORTER.md) | Optional, to put your own character in. Needs Python |
 
 ## Install
 
-1. Get your character into the game with VicePeds first, in Jason's or Lucia's place, and check that it shows up.
+1. Get your character into the game first, in Jason's or Lucia's place, with VicePeds or the [VicePhysics Importer](docs/IMPORTER.md), and check that it shows up.
 2. **Close the game.**
-3. Download the zip from [Releases](https://github.com/Everest3111/VicePhysics/releases) and unzip it, or [build](#build) `VicePhysics.asi` yourself.
+3. Download `VicePhysics-0.15.0-rc6.zip` from [Releases](https://github.com/Everest3111/VicePhysics/releases) and unzip it, or [build](#build) `VicePhysics.asi` yourself.
 4. Copy `VicePhysics.asi` into the `mods` folder, next to `ViceHook.dll`. It is the folder VicePeds is in too.
 5. Start the game and load your save.
 
@@ -141,7 +152,7 @@ mods\
 **To check it,** open `ViceHook.log` in the same folder and look for these lines:
 
 ```
-[VicePhysics] 0.15.0-rc5 ready: ...
+[VicePhysics] 0.15.0-rc6 ready: ...
 [VicePhysics] tail found: ...
 [VicePhysics] ears and hair found: ...
 [VicePhysics] eyes found
@@ -181,16 +192,19 @@ the street and try. They are kept for next time, every description ends with the
 | Tail Movement | on | Off: the tails stay stiff |
 | Lucia's Clothes | Christmas | Which of the model's two outfits Lucia wears: Christmas or Goth Set. For a model that brings both |
 | Lucia's Wings | on | Off: the wings are gone. For a model with wings |
+| Jason's Jacket | on | Off: the jacket is gone. For a model whose jacket comes off |
+| Lucia's Sweater | on | Off: the sweater is gone. For a model whose sweater comes off |
 | Lucia's Wing Movement | 100 % | 0–200 %. How much the wings swing and flap. 0: stiff |
 | Floaty Motion | off | On: the air holds tail, ears and hair back. They stream behind in a run, rise in a fall and glide back. Off: springier |
 | Hide Head in First Person | on | Off: your own head can block the view |
 | Hide Tail in Vehicles | on | In cars, planes and helicopters |
 | Hide Tail on Boats | off | On boats and jet skis |
 | Hide Tail on Bikes | off | On motorbikes and quads. Some bicycles aren't recognised yet |
-| Stay Clean | on | Dirt and blood on the character you play go away by themselves, every two seconds |
+| Stay Clean | on | Dirt and blood on your avatar go away by themselves, every two seconds. The game's own Jason and Lucia get dirty as usual |
 | First Person with the Phone | on | On foot, while you look at the phone. In a call, during a scan with the phone's camera and with gadgets the view stays as it is |
 | Fold Ears in Vehicles | on | Under a roof the ears lie back and the hair lies flat |
-| Close Eyes When Down | off | When you are knocked down, or after about four seconds of lying still |
+| Close Eyes in a Ragdoll | off | The eyes close while you are knocked down and limp |
+| Close Eyes Lying Still | off | The eyes close after about four seconds of lying still |
 | Eyes Follow the Game | on | The eyes turn to where the game wants your character to look, as far as the sliders allow. Off: they always look about by themselves |
 | Blinks Follow the Game | on | The eyelids close when the game closes the original's. Off, or when the game does nothing: they blink by themselves |
 | Expressions | on | Experimental. The face shows moods. Needs a character with face bones |
@@ -260,7 +274,16 @@ the street and try. They are kept for next time, every description ends with the
 | Further Forward | 0–12 cm | 7 | How far the hand goes on, away from the face |
 | Further Up | 0–8 cm | 1 | How far it goes up |
 
-The two distances count for both leads. Without Kerosene the defaults are used.
+The two distances count for both leads. The game's own Jason and Lucia eat and drink as usual. Without Kerosene the defaults are used.
+
+**Bones** (new, needs Kerosene 0.15 or newer)
+
+| Setting | Choices | Default | What it does |
+| --- | --- | --- | --- |
+| Show Bones | on / off | off | Draws the skeleton over the picture, through the body and through walls |
+| Whose | Yours, Both | Yours | The one you play, or Jason and Lucia both |
+| Style | Bars, Lines | Bars | Bars as thick as real ones, or thin lines |
+| Fingers | on / off | on | Off: the hands stay clear |
 
 ## Good to know
 
@@ -287,7 +310,7 @@ Everything the plugin does is in `ViceHook.log`, on lines with `[VicePhysics]`.
 
 | You see | What it means |
 | --- | --- |
-| The game freezes and closes | With 0.15.0-rc4 the log can cause it: update to 0.15.0-rc5. With a newer one please report it, with the time |
+| The game freezes and closes | With 0.15.0-rc4 the log can cause it: update to the newest version. With that one please report it, with the time |
 | No `[VicePhysics]` lines at all | The file isn't in the folder ViceHook loads from, or ViceHook itself isn't running |
 | `off: this is not game build 1.0.2.1` | Another game version. It needs an update of the plugin |
 | `off: the game's code for ... is not what 1.0.2.1 has` | Another mod has changed the same place in the game. Try without it |
@@ -329,13 +352,15 @@ game's version and code first and stays out if anything differs. Nothing is writ
 | `src/tail.h` | The tail's springs |
 | `src/hair.h`, `src/hairshape.h` | The ears' and hair's springs, and where they are on each model |
 | `src/wardrobe.h`, `src/wardrobedata.h` | The wings' springs and the outfits, and which bones they hang on |
+| `src/piecedata.h` | Which bones clothing that comes off hangs on |
+| `src/bones.h` | Drawing the skeleton |
 | `src/character.h` | Reading a character's own settings file |
 | `src/eyes.h` | Blinking and looking around |
 | `src/mood.h`, `src/moodtable.h` | The expressions, and how far each face bone goes for them on the two tested characters |
 | `src/gamemood.h`, `src/face.h`, `src/clip.h` | Reading the game's own mood, look and eyelids |
 | `src/arm.h` | Taking the hand to the mouth |
 
-**Planned:** finished facial expressions with a guide for your own character, an easier way to prepare one, a guide for wings and outfits, and simple
+**Planned:** finished facial expressions with a guide for your own character, eyes in the importer, a guide for wings and outfits, and simple
 collision for the tail.
 
 ## Credits and licence
@@ -346,6 +371,8 @@ MIT, see [LICENSE](LICENSE). Made to go with [VicePeds](https://github.com/Frost
 
 VicePhysics is built with the help of AI tools and tested in the game by its author.
 
-No characters are included. Before you use somebody's avatar, check that its creator's terms allow it.
+The importer has its own licences in its folder, among them VicePeds (MIT).
+
+No characters are included, only two plain dummies made for this project. Before you use somebody's avatar, check that its creator's terms allow it.
 
 Not affiliated with Rockstar Games, Take-Two Interactive, or any of the projects above.

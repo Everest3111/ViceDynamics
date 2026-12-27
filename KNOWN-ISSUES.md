@@ -5,7 +5,9 @@ Please [open an issue](https://github.com/Everest3111/VicePhysics/issues).
 
 | Issue | Versions | State |
 | --- | --- | --- |
-| [New parts that still need testing](#new-parts-that-still-need-testing) | 0.15.0-rc5 | Being tested |
+| [New parts that still need testing](#new-parts-that-still-need-testing) | 0.15.0-rc6 | Being tested |
+| [The importer is new](#the-importer-is-new) | 0.15.0-rc6 | Being tested |
+| [The game's own Jason or Lucia eats beside the mouth](#the-games-own-jason-or-lucia-eats-beside-the-mouth) | Up to 0.15.0-rc5 | Changed in 0.15.0-rc6, please report how it looks |
 | [Tail and ears swing too much on a bicycle](#tail-and-ears-swing-too-much-on-a-bicycle) | Up to 0.15.0-rc4 | Changed in 0.15.0-rc5, please report how it looks |
 | [Ears, hair or clothes get thinner or thicker](#ears-hair-or-clothes-get-thinner-or-thicker) | Up to 0.15.0-rc4 | Fixed in 0.15.0-rc5 for the bones the plugin moves |
 | [Facial expressions are unfinished](#facial-expressions-are-unfinished) | All of 0.15.0 | Being worked on |
@@ -22,9 +24,26 @@ look from far away. Not seen yet, or not long enough:
 - **Changing between Jason and Lucia:** are face, tail and clothes right each time?
 - **The [twelve-bone tail](docs/MODELS.md#six-more-joints-for-a-smoother-tail)** (new): does it keep its shape, also with more body fat or muscle?
 - **Ears, mane and face** while talking
-- **Stay Clean:** do dirt and blood go away within about two seconds?
+- **Stay Clean:** do dirt and blood go away within about two seconds on your avatar, and stay on the game's own Jason and Lucia?
+- **Jason's Jacket and Lucia's Sweater** (new): no gaps at the shoulders, standing, walking, in a car and far away?
+- **Show Bones** (new): do the bones lie on the body, also when knocked down and in a vehicle?
+- **Close Eyes in a Ragdoll** and **Close Eyes Lying Still** (new)
 
 If you try one of these, an issue with what you saw helps, also when it works.
+
+## The importer is new
+
+- The whole import has been tested outside the game. A character with a tail, ears and hair made with it hasn't been played yet.
+- It doesn't prepare eyes, faces, wings or clothes to switch.
+- A character saved as somebody new gets no moving parts. That works in Jason's or Lucia's place.
+- The program isn't signed, so Windows may ask before it starts.
+
+[How to use it](docs/IMPORTER.md)
+
+## The game's own Jason or Lucia eats beside the mouth
+
+**What happened:** with your avatar as one lead and the game's own character as the other, that one's hand went too far when eating and drinking.
+Since 0.15.0-rc6 only avatars get the longer way.
 
 ## Tail and ears swing too much on a bicycle
 
