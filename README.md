@@ -14,8 +14,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Everest3111/VicePhysics/releases/tag/v0.14.0"><img src="https://img.shields.io/badge/release-v0.14.0-2ea44f" alt="Release: v0.14.0"></a>
-  <a href="https://github.com/Everest3111/VicePhysics/releases/tag/v0.15.0-rc6"><img src="https://img.shields.io/badge/pre--release-v0.15.0--rc6-orange" alt="Pre-release: v0.15.0-rc6"></a>
+  <a href="https://github.com/Everest3111/VicePhysics/releases/tag/v0.14.0"><img src="docs/badge-release.svg" alt="Release: v0.14.0"></a>
+  <a href="https://github.com/Everest3111/VicePhysics/releases/tag/v0.15.0-rc6"><img src="docs/badge-prerelease.svg" alt="Pre-release: v0.15.0-rc6"></a>
 </p>
 
 <p align="center"><img src="docs/importer-preview.gif" width="640" alt="A blue and a pink dummy standing, walking and running with their bones shown, the tails, ears and hair moving"></p>
