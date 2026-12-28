@@ -67,7 +67,7 @@ where everything goes. Get them with **Save templates…** in the app, or as the
 
 ## What else it can do
 
-| | |
+| Feature | What it does |
 | --- | --- |
 | **Physics** | The sliders of the game's VicePhysics page. The model moves at once, and **Save to game** keeps them, when Kerosene is installed |
 | **Test motion** | Bend, stand, walk, run and sprint. With your game folder set, the last four are read from your own game while you look; without it there are simple ones |

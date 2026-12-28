@@ -47,8 +47,8 @@ but it takes all six:
 | Left ear | EarJaw_L (BCA3) | EarRig_L_Side (C068) |
 | Right ear | EarJaw_R (BCC9) | EarRig_R_Side (1C5B) |
 | Mane, back hair | Ponytail_Root (3F59) | BM_Throat2 (1182) |
-| Left side | BM_L_Mastoid2 (9EE1) | |
-| Right side | BM_R_Mastoid2 (4052) | |
+| Left side | BM_L_Mastoid2 (9EE1) | none |
+| Right side | BM_R_Mastoid2 (4052) | none |
 | Front lock (Lucia's place only) | EarRig_L_Top (5766) | EarRig_R_Top (7CE0) |
 
 - Joint 0 goes where the ear or hair leaves the head, slightly inside the surface. It carries the piece up to joint 1; joint 1

@@ -69,7 +69,7 @@ New: the **[VicePhysics Importer](docs/IMPORTER.md)** puts your own character in
 
 The face takes on the mood the game gives the original character: the expressions you pick for a selfie, and moods in scenes and fights.
 
-| | |
+| Status | What it covers |
 | --- | --- |
 | **Works** | Happy, smug and angry faces, seen in the game with the selfie expressions |
 | **Hardly tested** | Sad, surprised and hurt faces, closing one eye alone for a wink, and moods in cutscenes |
@@ -295,7 +295,7 @@ The two distances count for both leads. The game's own Jason and Lucia eat and d
 VicePhysics keeps a plain text log, so a problem can be found when something looks wrong. **It stays on your PC and nothing is sent anywhere:**
 the plugin has no code to go online.
 
-| | |
+| Question | Answer |
 | --- | --- |
 | **Where** | In `ViceHook.log` in the `mods` folder, on lines with `[VicePhysics]`. Open it with any text editor |
 | **What it notes** | Only the game: which moving parts your character has, how far they swing, where the eyes look, which mood the face shows, when the view, the phone or a vehicle changes something, your VicePhysics settings, and how much time the plugin takes |
