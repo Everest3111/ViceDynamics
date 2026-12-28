@@ -1,7 +1,7 @@
 # ViceDynamics Importer: how to use it
 
 The importer puts your own character into the game and finds its tail, ears and hair for you. It is a desktop app for Windows, built on the
-[VicePeds](https://github.com/FrosttysBots/VicePeds) importer. **It is new and experimental:** the whole import is tested, but a character with a
+importer of the original [VicePeds](https://github.com/FrosttysBots/VicePeds). **It is new and experimental:** the whole import is tested, but a character with a
 moving tail made with it hasn't been played in the game yet. Please open an issue and tell how yours goes.
 
 <p align="center"><img src="importer.png" width="820" alt="The importer with the blue dummy loaded: the model as it came at the left, fitted to the game's skeleton at the right"></p>
@@ -11,7 +11,7 @@ moving tail made with it hasn't been played in the game yet. Please open an issu
 | Needed | Details |
 | --- | --- |
 | The importer | `VicePhysics-Importer` from [Releases](https://github.com/Everest3111/ViceDynamics/releases). Unzip the whole folder, the program doesn't work alone |
-| The mods | ViceHook, VicePeds and ViceDynamics in the game's `mods` folder: see [Install](../README.md#install) |
+| The mods | ViceHook, [VicePeds Continued](https://github.com/Everest3111/VicePeds-Continued) and ViceDynamics in the game's `mods` folder: see [Install](../README.md#install) |
 | Python | 3.10 or newer from [python.org](https://www.python.org/downloads/), not the one from the Microsoft Store. Tick **Add python.exe to PATH** |
 | Pillow | Python's picture library. In a terminal: `py -3 -m pip install pillow` |
 | Disk space | About 7 GB free, on the drive of the `mods` folder |
@@ -93,9 +93,9 @@ where everything goes. Get them with **Save templates…** in the app, or as the
 ## What is in it, and what isn't
 
 **No game files.** No models, textures, sounds, animations or code of the game. The dummies are plain shapes made for this. What the
-app does bring, the same as the VicePeds importer, are lists of names and the places of the game's joints as numbers, because a character has to fit them.
+app does bring, the same as the original VicePeds importer, are lists of names and the places of the game's joints as numbers, because a character has to fit them.
 
-Its own code lies readable in `resources\app`. Built on VicePeds by FrosttysBots (MIT), with vicerpf, three.js, Electron and others: see
+Its own code lies readable in `resources\app`. Built on the original VicePeds by FrosttysBots (MIT), with vicerpf, three.js, Electron and others: see
 `THIRD-PARTY-NOTICES.md` in there.
 
 Before you use somebody's avatar, check that its creator's terms allow it.
