@@ -1,4 +1,4 @@
-<h1 align="center">VicePhysics</h1>
+<h1 align="center">ViceDynamics</h1>
 <p align="center"><b>Real-time dynamic physics, experimental eye and facial expressions support for <a href="https://github.com/FrosttysBots/VicePeds">VicePeds</a> characters.</b><br>With a clear first-person view, parts that stick out hidden in vehicles, and consumables (food, drinks etc.) that properly reach the mouth.</p>
 <p align="center">
   <a href="#will-it-work-with-my-character">Will it work?</a> ·
@@ -14,24 +14,27 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Everest3111/VicePhysics/releases/tag/v0.14.0"><img src="docs/badge-release.svg" alt="Release: v0.14.0"></a>
-  <a href="https://github.com/Everest3111/VicePhysics/releases/tag/v0.15.0-rc6"><img src="docs/badge-prerelease.svg" alt="Pre-release: v0.15.0-rc6"></a>
+  <a href="https://github.com/Everest3111/ViceDynamics/releases/tag/v0.14.0"><img src="docs/badge-release.svg" alt="Release: v0.14.0"></a>
+  <a href="https://github.com/Everest3111/ViceDynamics/releases/tag/v0.15.0-rc6"><img src="docs/badge-prerelease.svg" alt="Pre-release: v0.15.0-rc6"></a>
 </p>
 
 <p align="center"><img src="docs/importer-preview.gif" width="640" alt="A blue and a pink dummy standing, walking and running with their bones shown, the tails, ears and hair moving"></p>
 
 <p align="center"><img src="docs/preview.gif" width="640" alt="Two furry characters standing on a street at night, their tails, ears and hair moving"></p>
 
-VicePeds puts your character into the game. VicePhysics makes the rest of them move.
+> **VicePhysics is now called ViceDynamics.** It is the same project with a new name. The downloads up to 0.15.0-rc6 still have the old name inside:
+> the file `VicePhysics.asi`, the **VicePhysics** page in Kerosene, the settings folder, the log lines and the importer's window. The next version changes them.
+
+VicePeds puts your character into the game. ViceDynamics makes the rest of them move.
 
 The game only knows how to animate people, so a tail or long ears stay stiff as a board, the eyes stare straight ahead, a muzzle blocks
 the view in first person, and a burger stops short of the mouth. This plugin takes care of all of it, live while you play, with sliders to make it yours.
 
-New: the **[VicePhysics Importer](docs/IMPORTER.md)** puts your own character into the game and finds its tail, ears and hair for you, with two dummies to build on.
+New: the **[ViceDynamics Importer](docs/IMPORTER.md)** puts your own character into the game and finds its tail, ears and hair for you, with two dummies to build on.
 
-> Downloads are under [Releases](https://github.com/Everest3111/VicePhysics/releases).
+> Downloads are under [Releases](https://github.com/Everest3111/ViceDynamics/releases).
 > This page describes the pre-release. The moving eyes, the facial expressions and what belongs to them aren't in 0.14.0, and some defaults were different there.
-> VicePhysics is its own project. It isn't part of VicePeds or made by its authors.
+> ViceDynamics is its own project. It isn't part of VicePeds or made by its authors.
 
 > **Coming from 0.15.0-rc4 or older? Please update.** 0.15.0-rc4 can crash the game while its log is on, and all versions before 0.15.0-rc5 moved the
 > tail the wrong way in turns and runs. Both are fixed. What still needs testing is in [Known issues](KNOWN-ISSUES.md).
@@ -105,14 +108,14 @@ Tails, ears, hair and eyes also move on the other lead when they stand by, and i
 
 So far only two furry avatars have been tested. Bringing your own character is **experimental**: expect to edit the model and to write a small settings file for it. If you try one, open an issue and tell how it went.
 
-**The easy way is the [VicePhysics Importer](docs/IMPORTER.md):** it finds the tail, ears and hair of your model by their bones and writes the settings file for you. The
+**The easy way is the [ViceDynamics Importer](docs/IMPORTER.md):** it finds the tail, ears and hair of your model by their bones and writes the settings file for you. The
 import is tested, but a character made with it hasn't been played in the game yet, so please tell how yours goes.
 
 A character straight from the VicePeds importer won't get a moving tail or ears by itself:
 
 | Your character | What you get |
 | --- | --- |
-| In Jason's or Lucia's place through the **[VicePhysics Importer](docs/IMPORTER.md)**, with bones in its tail, ears and hair | Moving tail, ears and hair. New, not tried in the game yet |
+| In Jason's or Lucia's place through the **[ViceDynamics Importer](docs/IMPORTER.md)**, with bones in its tail, ears and hair | Moving tail, ears and hair. New, not tried in the game yet |
 | Prepared by hand, in **Jason's or Lucia's place**, with the tail joints from [docs/MODELS.md](docs/MODELS.md) | A moving tail. Its shape is read from the model |
 | The same, with ear and hair joints **and a [settings file](docs/MODELS.md#the-settings-file)** with its numbers | Moving ears and hair too. The file hasn't been tried in the game yet |
 | The same, with eye bones and their lines in the settings file | Moving eyes and blinking too. New in 0.15.0; for other characters not tried in the game yet |
@@ -131,13 +134,13 @@ tail.
 | [ViceHook](https://github.com/0x000NULL/vicehook) | Loads the plugin. Built with the SDK of **0.29.2**, last played with **0.35.0** |
 | [VicePeds](https://github.com/FrosttysBots/VicePeds) | Puts your character into the game |
 | [Kerosene](https://github.com/ACDevkit/Kerosene) | Optional, for the settings menu and **Show Bones**. Last played with 0.15.0 |
-| [VicePhysics Importer](docs/IMPORTER.md) | Optional, to put your own character in. Needs Python |
+| [ViceDynamics Importer](docs/IMPORTER.md) | Optional, to put your own character in. Needs Python |
 
 ## Install
 
-1. Get your character into the game first, in Jason's or Lucia's place, with VicePeds or the [VicePhysics Importer](docs/IMPORTER.md), and check that it shows up.
+1. Get your character into the game first, in Jason's or Lucia's place, with VicePeds or the [ViceDynamics Importer](docs/IMPORTER.md), and check that it shows up.
 2. **Close the game.**
-3. Download `VicePhysics-0.15.0-rc6.zip` from [Releases](https://github.com/Everest3111/VicePhysics/releases) and unzip it, or [build](#build) `VicePhysics.asi` yourself.
+3. Download `VicePhysics-0.15.0-rc6.zip` from [Releases](https://github.com/Everest3111/ViceDynamics/releases) and unzip it, or [build](#build) `VicePhysics.asi` yourself.
 4. Copy `VicePhysics.asi` into the `mods` folder, next to `ViceHook.dll`. It is the folder VicePeds is in too.
 5. Start the game and load your save.
 
@@ -163,7 +166,7 @@ mods\
 
 ## Using it
 
-There is nothing to switch on, and VicePhysics has no keys of its own. Load in and move: walk, turn quickly, swim, take a boat.
+There is nothing to switch on, and ViceDynamics has no keys of its own. Load in and move: walk, turn quickly, swim, take a boat.
 
 To change something, open Kerosene (its menu key is in its own README) and go to **Addons > VicePhysics**. Changes count at once, so you can stand in
 the street and try. They are kept for next time, every description ends with the default, and every page with numbers has **Reset to Normal**.
@@ -292,13 +295,13 @@ The two distances count for both leads. The game's own Jason and Lucia eat and d
 
 ## What the log is for
 
-VicePhysics keeps a plain text log, so a problem can be found when something looks wrong. **It stays on your PC and nothing is sent anywhere:**
+ViceDynamics keeps a plain text log, so a problem can be found when something looks wrong. **It stays on your PC and nothing is sent anywhere:**
 the plugin has no code to go online.
 
 | Question | Answer |
 | --- | --- |
 | **Where** | In `ViceHook.log` in the `mods` folder, on lines with `[VicePhysics]`. Open it with any text editor |
-| **What it notes** | Only the game: which moving parts your character has, how far they swing, where the eyes look, which mood the face shows, when the view, the phone or a vehicle changes something, your VicePhysics settings, and how much time the plugin takes |
+| **What it notes** | Only the game: which moving parts your character has, how far they swing, where the eyes look, which mood the face shows, when the view, the phone or a vehicle changes something, your ViceDynamics settings, and how much time the plugin takes |
 | **What it doesn't** | No key presses, no screenshots, no names, accounts or passwords, and nothing from other programs |
 | **Switch it off** | **Addons > VicePhysics > Write the Log**. Then only errors are written |
 
@@ -331,9 +334,9 @@ Everything the plugin does is in `ViceHook.log`, on lines with `[VicePhysics]`.
 You need Visual Studio 2022 with **Desktop development with C++**, CMake 3.21 or newer, and Git.
 
 ```
-git clone https://github.com/Everest3111/VicePhysics
+git clone https://github.com/Everest3111/ViceDynamics
 git clone --branch v0.29.2 https://github.com/0x000NULL/vicehook
-cd VicePhysics
+cd ViceDynamics
 cmake -S . -B build -A x64 -DVICEHOOK_SDK=../vicehook/template/SDK
 cmake --build build --config Release
 ```
@@ -369,7 +372,7 @@ MIT, see [LICENSE](LICENSE). Made to go with [VicePeds](https://github.com/Frost
 [ViceHook](https://github.com/0x000NULL/vicehook) by Ethan Aldrich and the
 [Kerosene](https://github.com/ACDevkit/Kerosene) addon API; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
-VicePhysics is built with the help of AI tools and tested in the game by its author.
+ViceDynamics is built with the help of AI tools and tested in the game by its author.
 
 The importer has its own licences in its folder, among them VicePeds (MIT).
 

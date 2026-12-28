@@ -11,7 +11,7 @@ ViceHook's `natives.h` is adapted from the NativeDB of ScriptHook VI, licensed u
 The importer is a download of its own and carries its own notices: `resources\app\THIRD-PARTY-NOTICES.md` in its folder. It is built on
 [VicePeds](https://github.com/FrosttysBots/VicePeds) by FrosttysBots (MIT). The two dummies are made for this project from plain shapes.
 
-VicePhysics contains no game files, no game code and no characters from the game. `src/main.cpp` holds short byte patterns that it
+ViceDynamics contains no game files, no game code and no characters from the game. `src/main.cpp` holds short byte patterns that it
 compares with the running game, to make sure it is the right version before it changes anything.
 
 Not affiliated with Rockstar Games, Take-Two Interactive, or any of the projects above.

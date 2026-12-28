@@ -1,7 +1,7 @@
 # Known issues
 
 What is known to be wrong, what still needs testing, and what you can do about it. Found something that isn't here?
-Please [open an issue](https://github.com/Everest3111/VicePhysics/issues).
+Please [open an issue](https://github.com/Everest3111/ViceDynamics/issues).
 
 | Issue | Versions | State |
 | --- | --- | --- |

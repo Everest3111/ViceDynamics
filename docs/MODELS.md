@@ -3,7 +3,7 @@
 The plugin moves spare bones that the game's own body already has. In your character's skeleton you **move** them to where the
 tail, ears and hair are (don't turn them) and weight the mesh to them. Without the plugin those parts are then simply stiff.
 
-> **Easier:** the [VicePhysics Importer](IMPORTER.md) does this for tail, ears and hair, and writes the settings file. This page is for doing it by hand, and for eyes.
+> **Easier:** the [ViceDynamics Importer](IMPORTER.md) does this for tail, ears and hair, and writes the settings file. This page is for doing it by hand, and for eyes.
 
 ## Tail: six joints, from the hips to the tip
 

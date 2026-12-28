@@ -1,4 +1,4 @@
-# VicePhysics Importer: how to use it
+# ViceDynamics Importer: how to use it
 
 The importer puts your own character into the game and finds its tail, ears and hair for you. It is a desktop app for Windows, built on the
 [VicePeds](https://github.com/FrosttysBots/VicePeds) importer. **It is new and experimental:** the whole import is tested, but a character with a
@@ -10,8 +10,8 @@ moving tail made with it hasn't been played in the game yet. Please open an issu
 
 | Needed | Details |
 | --- | --- |
-| The importer | `VicePhysics-Importer` from [Releases](https://github.com/Everest3111/VicePhysics/releases). Unzip the whole folder, the program doesn't work alone |
-| The mods | ViceHook, VicePeds and VicePhysics in the game's `mods` folder: see [Install](../README.md#install) |
+| The importer | `VicePhysics-Importer` from [Releases](https://github.com/Everest3111/ViceDynamics/releases). Unzip the whole folder, the program doesn't work alone |
+| The mods | ViceHook, VicePeds and ViceDynamics in the game's `mods` folder: see [Install](../README.md#install) |
 | Python | 3.10 or newer from [python.org](https://www.python.org/downloads/), not the one from the Microsoft Store. Tick **Add python.exe to PATH** |
 | Pillow | Python's picture library. In a terminal: `py -3 -m pip install pillow` |
 | Disk space | About 7 GB free, on the drive of the `mods` folder |
