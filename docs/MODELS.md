@@ -84,7 +84,7 @@ as it is. A guide and lines for the settings file will come when they are finish
 
 ## The settings file
 
-> It passes the tests outside the game, but hasn't been tried in the game yet. The lines for the eyes are new in 0.15.0.
+> It passes the tests outside the game and has been played with a test dummy. The lines for the eyes are new in 0.15.0.
 
 A plain text file with your character's numbers, so you don't have to change the source: `mods\ViceDynamics\jason.txt` for the
 character in Jason's place, `mods\ViceDynamics\lucia.txt` for the one in Lucia's. It is read once, when the game starts.

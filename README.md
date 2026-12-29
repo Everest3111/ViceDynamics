@@ -106,18 +106,18 @@ Tails, ears, hair and eyes also move on the other lead when they stand by, and i
 
 ## Will it work with my character?
 
-So far only two furry avatars have been tested. Bringing your own character is **experimental**: expect to edit the model and to write a small settings file for it. If you try one, open an issue and tell how it went.
+So far two furry avatars and a test dummy have been played. Bringing your own character is **experimental**: expect to edit the model and to write a small settings file for it. If you try one, open an issue and tell how it went.
 
-**The easy way is the [VicePeds Continued Importer](https://github.com/Everest3111/VicePeds-Continued/blob/main/docs/IMPORTER.md):** it finds the tail, ears and hair of your model by their bones and writes the settings file for you. The
-import is tested, but a character made with it hasn't been played in the game yet, so please tell how yours goes.
+**The easy way is the [VicePeds Continued Importer](https://github.com/Everest3111/VicePeds-Continued/blob/main/docs/IMPORTER.md):** it finds the tail, ears and hair of your model by their bones and writes the settings file for you. It
+has been played in the game with a test dummy; your model may differ, so please tell how yours goes.
 
 A character straight from the original VicePeds importer won't get a moving tail or ears by itself:
 
 | Your character | What you get |
 | --- | --- |
-| In Jason's or Lucia's place through the **[VicePeds Continued Importer](https://github.com/Everest3111/VicePeds-Continued/blob/main/docs/IMPORTER.md)**, with bones in its tail, ears and hair | Moving tail, ears and hair. New, not tried in the game yet |
+| In Jason's or Lucia's place through the **[VicePeds Continued Importer](https://github.com/Everest3111/VicePeds-Continued/blob/main/docs/IMPORTER.md)**, with bones in its tail, ears and hair | Moving tail, ears and hair. Tried with a test dummy |
 | Prepared by hand, in **Jason's or Lucia's place**, with the tail joints from [docs/MODELS.md](docs/MODELS.md) | A moving tail. Its shape is read from the model |
-| The same, with ear and hair joints **and a [settings file](docs/MODELS.md#the-settings-file)** with its numbers | Moving ears and hair too. The file hasn't been tried in the game yet |
+| The same, with ear and hair joints **and a [settings file](docs/MODELS.md#the-settings-file)** with its numbers | Moving ears and hair too |
 | The same, with eye bones and their lines in the settings file | Moving eyes and blinking too. New in 0.15.0; for other characters not tried in the game yet |
 | Your own character's **facial expressions** | Not yet. Everything else works without them |
 | In Jason's or Lucia's place, without those joints | No movement. The hidden head, the phone view and the hands don't need them |

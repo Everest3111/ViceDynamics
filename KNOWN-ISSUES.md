@@ -91,5 +91,6 @@ because the plugin misread the direction the character faces. Please update. If 
 - **Tall ears and big heads** can stick out of a car's roof.
 - **Some hats, masks and helmets** use the same bones as the ears and hair, and get pulled along.
 - **Other gestures near the face** can set off the hand movement for eating and drinking a little.
-- **Your own character** needs preparation, and its settings file hasn't been tried in the game yet: see
+- **Your own character** needs preparation. So far only a test dummy has been tried besides the two
+  avatars: see
   [Will it work with my character?](README.md#will-it-work-with-my-character)
