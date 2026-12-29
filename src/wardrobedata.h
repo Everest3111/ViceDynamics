@@ -1,4 +1,4 @@
-// Where the wings and the clothes of the tested character hang. Taken from its model.
+// Read from the built model by a script, not written by hand.
 #pragma once
 #include "tail.h"
 namespace wardrobe {

@@ -5,8 +5,7 @@ Please [open an issue](https://github.com/Everest3111/ViceDynamics/issues).
 
 | Issue | Versions | State |
 | --- | --- | --- |
-| [New parts that still need testing](#new-parts-that-still-need-testing) | 0.15.0-rc6 | Being tested |
-| [The importer is new](#the-importer-is-new) | 0.15.0-rc6 | Being tested |
+| [New parts that still need testing](#new-parts-that-still-need-testing) | 0.15.0-rc7 | Being tested |
 | [The game's own Jason or Lucia eats beside the mouth](#the-games-own-jason-or-lucia-eats-beside-the-mouth) | Up to 0.15.0-rc5 | Changed in 0.15.0-rc6, please report how it looks |
 | [Tail and ears swing too much on a bicycle](#tail-and-ears-swing-too-much-on-a-bicycle) | Up to 0.15.0-rc4 | Changed in 0.15.0-rc5, please report how it looks |
 | [Ears, hair or clothes get thinner or thicker](#ears-hair-or-clothes-get-thinner-or-thicker) | Up to 0.15.0-rc4 | Fixed in 0.15.0-rc5 for the bones the plugin moves |
@@ -30,15 +29,6 @@ look from far away. Not seen yet, or not long enough:
 - **Close Eyes in a Ragdoll** and **Close Eyes Lying Still** (new)
 
 If you try one of these, an issue with what you saw helps, also when it works.
-
-## The importer is new
-
-- The whole import has been tested outside the game. A character with a tail, ears and hair made with it hasn't been played yet.
-- It doesn't prepare eyes, faces, wings or clothes to switch.
-- A character saved as somebody new gets no moving parts. That works in Jason's or Lucia's place.
-- The program isn't signed, so Windows may ask before it starts.
-
-[How to use it](docs/IMPORTER.md)
 
 ## The game's own Jason or Lucia eats beside the mouth
 

@@ -1,4 +1,4 @@
-// The numbers of a character somebody brought: mods\VicePhysics\jason.txt and lucia.txt, written by the importer or by hand. They say
+// The numbers of a character somebody brought: mods\ViceDynamics\jason.txt and lucia.txt, written by the importer or by hand. They say
 // where the tail, ears and hair are, so nothing has to be built again for another character. A line it doesn't know is passed over.
 //   tail  x y z (first joint)  x y z (last joint)  ahead up      against SKEL_Pelvis; ahead and up: where the hidden tail goes, from its first joint
 //   part  ear|mane|side|lock  joints  tags  x y z (each joint)  x y z (tip)  down side      against SKEL_Head

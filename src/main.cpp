@@ -1,4 +1,4 @@
-// VicePhysics: a ViceHook plugin that moves the tail, ears and hair of custom characters (game build 1.0.2.1 only).
+// ViceDynamics (VicePhysics up to 0.15.0-rc6): a ViceHook plugin that moves the tail, ears and hair of custom characters (game build 1.0.2.1 only).
 // The player's head is tiny in first person, and the tail swings on springs (tail.h), on every Jason and Lucia there is:
 // the one played, the other one standing by, and the separate bodies that cutscenes use.
 //
@@ -13,7 +13,7 @@
 // Settings: a page of its own in Kerosene's menu (F4, Addons), changed while playing; Kerosene keeps the values. Without Kerosene the
 // defaults count.
 //
-// No keys, no files, no native hooks. No thread_local and no guarded statics: the layer moves the game's thread storage.
+// No keys, no native hooks. The one file it writes: the values Kerosene keeps, once, when they still have the old name (carryOver). No thread_local and no guarded statics: the layer moves the game's thread storage.
 #include "natives.h"
 #include "tail.h"
 #include "bones.h"
@@ -36,6 +36,8 @@
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
+#include <string>
+#include <vector>
 
 namespace {
 
@@ -124,6 +126,8 @@ struct Plan {
     int16_t mine[kMine], mineUp[kMine];
     float mineSize[kMine][3];
     struct { bool there; int n; int16_t chest, of[piece::kMost], spare[piece::kMost], over[piece::kMost]; bool worn[piece::kMost]; tail::Place way[piece::kMost]; float size[piece::kMost][3]; } piece;   // clothing that comes off
+    struct { bool there; int16_t of, bone, over; tail::Place way; float size[3]; } lamp;   // the bone the ankle tracker's light hangs on
+    struct { bool there; int16_t of, bone[3], over; tail::Place way, own[2]; float size[3][3]; } chest[2];   // the breast's bone, a muscle to the game, and the two under it
     // Parts only an avatar has. The game's own Jason or Lucia, beside an avatar in the other's place, has none and is left as the game has it.
     bool avatar() const { return tail || hair.chains || eyes.there || wear.there || piece.there; }
     struct { bool there; int16_t chest, joint[2][3], up[2][3]; tail::Q q[2][3], rest; tail::V off; int16_t of[wardrobe::kCopies], spare[wardrobe::kCopies], over[wardrobe::kCopies]; tail::Place way[wardrobe::kCopies]; float size[wardrobe::kCopies][3], own[wardrobe::kCopies][3], wing[2][3][3]; } wear;   // wings and clothes; way: a copy against its bone at rest
@@ -173,6 +177,11 @@ struct Track {
     std::atomic<bool> evenBeat{false};                       // the even beat fits the picture better
     float hairDt = 0;                                        // under hairBusy
     std::atomic_flag wearBusy = ATOMIC_FLAG_INIT;            // wings: all under it
+    std::atomic_flag chestBusy = ATOMIC_FLAG_INIT;           // where the game holds these bones in the middle: all under it
+    const uint8_t* chestOf = nullptr;
+    double chestAt = 0;
+    struct Middle { tail::V t, turn; } chestMiddle[2][2]{};
+    std::atomic<float> chestSize{0};                         // how far off the model's size the game had them, for the log
     wardrobe::Flight flight;
     const uint8_t* wearOf = nullptr;
     double wearAt = 0, wearTurned = 0;
@@ -336,7 +345,7 @@ std::atomic<int> g_faceOn{1}, g_mood[2] = {0, 0}, g_faceSet[2][kFaceSettings] = 
 std::atomic<int> g_lidFollow{1};  // blinks when the game's own face blinks
 std::atomic<int> g_eyeFollow{1};  // looks where the game's own animations look
 std::atomic<int> g_eyeShut{0}, g_eyeShutLying{0};   // closed when knocked down; when lying still
-std::atomic<int> g_bones{0}, g_bonesOf{0}, g_bonesHow{0}, g_bonesFingers{1};   // the skeleton drawn over the picture: on, whose (0 yours, 1 both), how (0 bars, 1 lines), fingers too
+std::atomic<int> g_bones{0}, g_bonesOf{0}, g_bonesHow{0}, g_bonesFingers{1}, g_bonesLate{1};   // the skeleton drawn over the picture: on, whose (0 yours, 1 both), how (0 bars, 1 lines), fingers too
 
 tail::Tune tuneOf(int who) {
     int v[kSettings];
@@ -879,6 +888,78 @@ void dressPiece(Track& tr, const Plan& plan, Entry* local, Entry* object, const 
     if (gone) tr.pieceGone.fetch_add(1, std::memory_order_relaxed);
 }
 
+// The red light of the ankle tracker is no part of the tracker: the game hangs it on a bone, a person's calf. On an avatar the tracker sits
+// higher, so the build hangs the light on BM_R_Calf and gives that bone the place it needs. It is a muscle the game puffs up and shifts, and
+// the light would go with it: here it stays where the model has it, as big as the shin itself.
+template <class SlotOf>
+void holdLamp(const Plan& plan, Entry* local, Entry* object, const SlotOf& slotOf) {
+    using namespace tail;
+    const int of = slotOf(plan.lamp.of), k = slotOf(plan.lamp.bone), up = slotOf(plan.lamp.over);
+    if (of < 0 || k < 0 || up < 0) return;
+    const Q q = norm(qOf(object[of]));
+    const Place& w = plan.lamp.way;
+    const float* m = object[of].s;
+    for (int a = 0; a < 3; ++a) object[k].s[a] = m[a] * plan.lamp.size[a], local[k].s[a] = object[k].s[a] / (std::fabs(object[up].s[a]) > 1e-3f ? object[up].s[a] : 1.f);
+    setBone(local[k], object[k], object[up], norm(mul(q, w.q)), vOf(object[of]) + rot(q, V{w.t.x * m[0], w.t.y * m[1], w.t.z * m[2]}));
+}
+
+// An avatar's breasts keep the size and the place its model has. The game sizes their muscle bones by the person's body build and clothes: 85 to
+// 138 % seen on Lucia, and another build on a character out of the F3 menu, where they came through the sweater. Its swing stays: what moves
+// round the middle place, up to 12 mm and 8 degrees.
+template <class SlotOf>
+void holdChest(Track& tr, const Plan& plan, Entry* local, Entry* object, const SlotOf& slotOf) {
+    using namespace tail;
+    const bool mine = !tr.chestBusy.test_and_set(std::memory_order_acquire);
+    struct Free { std::atomic_flag& f; bool on; ~Free() { if (on) f.clear(std::memory_order_release); } } freeIt{tr.chestBusy, mine};
+    float part = 0;
+    bool first = true;
+    if (mine) {
+        const double now = nowMs(), dt = (now - tr.chestAt) / 1000;
+        first = tr.chestOf != plan.part || dt > 1 || dt < 0;
+        part = first ? 1.f : 1 - std::exp(-float(dt) / 1.2f);
+        tr.chestOf = plan.part, tr.chestAt = now;
+    }
+    for (int side = 0; side < 2; ++side) {
+        const auto& c = plan.chest[side];
+        const int of = c.there ? slotOf(c.of) : -1, up = c.there ? slotOf(c.over) : -1;
+        int k[3] = {-1, -1, -1};
+        for (int i = 0; i < 3 && c.there; ++i) k[i] = slotOf(c.bone[i]);
+        if (of < 0 || up < 0 || k[0] < 0 || k[1] < 0 || k[2] < 0) continue;
+        const float* m = object[of].s;
+        auto sized = [&](int i, const Entry& over) {
+            for (int a = 0; a < 3; ++a) {
+                const float to = m[a] * c.size[i][a], was = std::fabs(object[k[i]].s[a] / (std::fabs(to) > 1e-3f ? to : 1.f) - 1);
+                if (was > tr.chestSize.load(std::memory_order_relaxed)) tr.chestSize.store(was, std::memory_order_relaxed);
+                object[k[i]].s[a] = to, local[k[i]].s[a] = to / (std::fabs(over.s[a]) > 1e-3f ? over.s[a] : 1.f);
+            }
+        };
+        const Q q = norm(qOf(object[of]));
+        sized(0, object[up]);
+        setBone(local[k[0]], object[k[0]], object[up], norm(mul(q, c.way.q)), vOf(object[of]) + rot(q, V{c.way.t.x * m[0], c.way.t.y * m[1], c.way.t.z * m[2]}));
+        for (int i = 0; i < 2; ++i) {
+            const Entry& over = object[k[i]];
+            const Q now = norm(qOf(local[k[i + 1]]));
+            Q by = norm(mul(conj(c.own[i].q), now));
+            if (by.w < 0) by = {-by.x, -by.y, -by.z, -by.w};
+            V t = vOf(local[k[i + 1]]) - c.own[i].t, turn{2 * by.x, 2 * by.y, 2 * by.z};
+            if (!ok(t) || !ok(turn)) t = turn = V{0, 0, 0};
+            if (mine) {
+                Track::Middle& mid = tr.chestMiddle[side][i];
+                if (first) mid = {t, turn};
+                mid.t = mid.t + (t - mid.t) * part, mid.turn = mid.turn + (turn - mid.turn) * part;
+                t = t - mid.t, turn = turn - mid.turn;
+            } else t = turn = V{0, 0, 0};
+            auto most = [](V v, float limit) { const float l = len(v); return l > limit ? v * (limit / l) : v; };
+            t = most(t, 0.012f), turn = most(turn, 0.14f);
+            const Q sway = norm(Q{turn.x / 2, turn.y / 2, turn.z / 2, 1});
+            const Q oq = norm(qOf(over));
+            const V at = c.own[i].t + t;
+            sized(i + 1, over);
+            setBone(local[k[i + 1]], object[k[i + 1]], over, norm(mul(mul(oq, c.own[i].q), sway)), vOf(over) + rot(oq, V{at.x * m[0], at.y * m[1], at.z * m[2]}));
+        }
+    }
+}
+
 // The phone is out: where both wrists are against the head, so the script can tell a call (at the ear) from reading. Changes nothing.
 template <class SlotOf>
 void phoneHands(Track& tr, const Plan& plan, const Entry* object, const SlotOf& slotOf) {
@@ -961,6 +1042,7 @@ void work(Track& tr, const Plan& plan, uint8_t* skel) {
             }
         }
     }
+    if ((plan.chest[0].there || plan.chest[1].there) && plan.avatar()) holdChest(tr, plan, local, object, slotOf);   // first: tail bones hang under these
     if (plan.tail) swing(tr, plan, local, object, slotOf);
     if (plan.hair.chains) hairs(tr, plan, local, object, slotOf);
     if (plan.eyes.there) {
@@ -979,6 +1061,7 @@ void work(Track& tr, const Plan& plan, uint8_t* skel) {
     // Only an avatar has its mouth further out: the game's own characters eat and drink as the game has it.
     if (plan.avatar() && g_reachOn.load(std::memory_order_relaxed) && !(size < 1.f && g_headOf.load(std::memory_order_relaxed) == skel)) hands(tr, plan, local, object, slotOf);
     if (plan.piece.there) dressPiece(tr, plan, local, object, slotOf);
+    if (plan.lamp.there) holdLamp(plan, local, object, slotOf);
     if (plan.wear.there) dress(tr, plan, local, object, slotOf, size < 1.f && g_headOf.load(std::memory_order_relaxed) == skel);
     if (g_bones.load(std::memory_order_relaxed)) showBones(tr, plan, object, slotOf);
     if (!(size < 1.f) || g_headOf.load(std::memory_order_relaxed) != skel) return;
@@ -1068,7 +1151,7 @@ void add(char (&line)[kRoom], int& at, const char* f, ...) {
 void say(const char* f, ...) {
     if (!g_log.load(std::memory_order_relaxed) && strncmp(f, "off:", 4)) return;
     char line[900];
-    int n = snprintf(line, sizeof line, "[VicePhysics] ");
+    int n = snprintf(line, sizeof line, "[ViceDynamics] ");
     va_list a;
     va_start(a, f);
     vsnprintf(line + n, sizeof line - n, f, a);
@@ -1295,6 +1378,40 @@ bool makePlan(const uint8_t* skel, Plan& p, int who) {
         if (all) p.piece.n = set.n;
     }
 
+    // The tracker's light, Lucia's alone: only where the build moved that bone off the calf. In the game's own bodies it rests right on it.
+    p.lamp.there = false;
+    if (const int of = p.who == 1 ? find(0xA930) : -1, b = find(0xBE1F); of >= 0 && b >= 0 && g_parents[b] >= 0) {
+        const Place main = rest(of), is = rest(b);
+        if (const float off = len(is.t - main.t); off > 0.01f && off < 0.4f) {
+            float whole[3], mine[3];
+            sizeOf(of, whole), sizeOf(b, mine);
+            for (int a = 0; a < 3; ++a) p.lamp.size[a] = mine[a] / (std::fabs(whole[a]) > 1e-3f ? whole[a] : 1.f);
+            p.lamp.of = int16_t(of), p.lamp.bone = int16_t(b), p.lamp.over = g_parents[b], p.lamp.there = true;
+            p.lamp.way = {norm(mul(conj(main.q), is.q)), rot(conj(main.q), is.t - main.t)};
+        }
+    }
+
+    // Her breasts: BM_L/R_Breast is a muscle, the game sizes and shifts it by body build and clothes, with the two SEC bones that swing under it.
+    constexpr int kChest[2][3] = {{0x44EA, 0x27B0, 0x8FA0}, {0x444A, 0xA5DE, 0x77B1}};
+    for (int side = 0; side < 2; ++side) {
+        auto& c = p.chest[side];
+        c.there = false;
+        if (p.who != 1) continue;
+        int b[3], of = -1;
+        for (int i = 0; i < 3; ++i) b[i] = find(kChest[side][i]);
+        if (b[0] < 0 || b[1] < 0 || b[2] < 0 || g_parents[b[1]] != b[0] || g_parents[b[2]] != b[1]) continue;
+        for (int k = g_parents[b[0]]; k >= 0 && of < 0; k = g_parents[k]) if (p.own[k].tag >= 0x384B && p.own[k].tag <= 0x384F) of = k;   // the spine it sits on
+        if (of < 0) continue;
+        const Place main = rest(of), is = rest(b[0]);
+        c.of = int16_t(of), c.over = g_parents[b[0]], c.way = {norm(mul(conj(main.q), is.q)), rot(conj(main.q), is.t - main.t)};
+        for (int i = 0; i < 3; ++i) c.bone[i] = int16_t(b[i]), sizeOf(b[i], c.size[i]);
+        for (int i = 0; i < 2; ++i) {
+            const Place up = rest(b[i]), at = rest(b[i + 1]);
+            c.own[i] = {norm(mul(conj(up.q), at.q)), rot(conj(up.q), at.t - up.t)};
+        }
+        c.there = true;
+    }
+
     for (int i = 0; i < 3; ++i) p.focus[i] = int16_t(find(kFocusTag[i]));
     // The eyes: every bone they are made of where the model has it, or none. The character's own lines first.
     p.eyes.of = own.eyes ? own.eye : eyes::kTable[who];
@@ -1398,14 +1515,89 @@ bool makePlan(const uint8_t* skel, Plan& p, int who) {
     return true;
 }
 
-// The files beside ViceHook's log, in the mods folder. Read once, before the first body is looked at.
-void readCharacters() {
-    char path[600] = "";
-    const int n = getLogPath(path, sizeof path - 40);
-    char* cut = n > 0 && n < int(sizeof path) - 40 ? strrchr(path, '\\') : nullptr;
+// The mods folder is where ViceHook's log is. PATH becomes "...\\mods\\", and what follows it goes to the place that is given back.
+constexpr int kTail = 80;
+bool wideOf(const char* path, wchar_t (&wide)[600]) { return MultiByteToWideChar(CP_UTF8, 0, path, -1, wide, 600) > 0; }
+char* modsFolder(char (&path)[600]) {
+    path[0] = 0;
+    const int n = getLogPath(path, int(sizeof path) - kTail);
+    char* cut = n > 0 && n < int(sizeof path) - kTail ? strrchr(path, '\\') : nullptr;
+    return cut ? cut + 1 : nullptr;
+}
+bool isThere(const char* path, bool folder) {
+    wchar_t wide[600];
+    if (!wideOf(path, wide)) return false;
+    const DWORD a = GetFileAttributesW(wide);
+    return a != INVALID_FILE_ATTRIBUTES && ((a & FILE_ATTRIBUTE_DIRECTORY) != 0) == folder;
+}
+
+// Up to 0.15.0-rc6 this was VicePhysics.asi. With both in the folder one of them stays off, because the place in the game is taken.
+bool oldFileThere() {
+    char path[600];
+    char* cut = modsFolder(path);
+    if (!cut) return false;
+    snprintf(cut, kTail, "VicePhysics.asi");
+    return isThere(path, false);
+}
+
+// Kerosene keeps a value as "page/row=value", and the first page had the old name. So its lines get the new one, before Kerosene reads
+// them. A row that is there under the new name already wins. The file as it was stays beside it.
+void carryOver() {
+    char path[600];
+    char* cut = modsFolder(path);
     if (!cut) return;
+    snprintf(cut, kTail, "Kerosene\\addons\\local.vicephysics\\values.ini");
+    wchar_t file[600], fresh[600], before[600];
+    if (!wideOf(path, file)) return;
+    HANDLE f = CreateFileW(file, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return;
+    LARGE_INTEGER size{};
+    std::string text;
+    DWORD got = 0;
+    bool good = GetFileSizeEx(f, &size) && size.QuadPart > 0 && size.QuadPart < 1 << 18;
+    if (good) text.resize(size_t(size.QuadPart)), good = ReadFile(f, text.data(), DWORD(text.size()), &got, nullptr) && got == text.size();
+    CloseHandle(f);
+    if (!good) return;
+    const std::string was = "VicePhysics/", is = "ViceDynamics/";
+    std::vector<std::string> lines;
+    for (size_t at = 0; at < text.size();) {
+        const size_t end = text.find('\n', at), next = end == std::string::npos ? text.size() : end + 1;
+        lines.push_back(text.substr(at, next - at));
+        at = next;
+    }
+    auto known = [&](const std::string& key) { for (const std::string& l : lines) if (!l.compare(0, key.size(), key)) return true; return false; };
+    std::string out;
+    int moved = 0;
+    for (const std::string& l : lines) {
+        const size_t eq = l.find('=');
+        if (l.compare(0, was.size(), was) || eq == std::string::npos) { out += l; continue; }
+        ++moved;
+        if (!known(is + l.substr(was.size(), eq + 1 - was.size()))) out += is + l.substr(was.size());
+    }
+    if (!moved) return;
+    snprintf(cut, kTail, "Kerosene\\addons\\local.vicephysics\\values.ini.new");
+    if (!wideOf(path, fresh)) return;
+    snprintf(cut, kTail, "Kerosene\\addons\\local.vicephysics\\values.ini.before-rename");
+    if (!wideOf(path, before)) return;
+    f = CreateFileW(fresh, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return;
+    good = WriteFile(f, out.data(), DWORD(out.size()), &got, nullptr) && got == out.size();
+    CloseHandle(f);
+    good = good && CopyFileW(file, before, FALSE) && MoveFileExW(fresh, file, MOVEFILE_REPLACE_EXISTING);
+    if (!good) DeleteFileW(fresh);
+    say(good ? "settings: %d saved under the old name VicePhysics are taken over" : "settings: %d are saved under the old name VicePhysics and could not be taken over", moved);
+}
+
+// A character's own numbers, in the mods folder. Read once, before the first body is looked at. An older importer wrote them to
+// the folder VicePhysics, which counts as long as there is none with the new name.
+void readCharacters() {
+    char path[600];
+    char* cut = modsFolder(path);
+    if (!cut) return;
+    snprintf(cut, kTail, "ViceDynamics");
+    const char* const folder = isThere(path, true) ? "ViceDynamics" : "VicePhysics";
     for (int who = 0; who < 2; ++who) {
-        snprintf(cut + 1, 40, "VicePhysics\\%s.txt", who ? "lucia" : "jason");
+        snprintf(cut, kTail, "%s\\%s.txt", folder, who ? "lucia" : "jason");
         wchar_t wide[600];
         if (!MultiByteToWideChar(CP_UTF8, 0, path, -1, wide, 600)) continue;
         const HANDLE f = CreateFileW(wide, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
@@ -1481,6 +1673,7 @@ void sayBones(const Plan& p, double took, const char* who) {
     else say("no moving ears or hair on this model");
     say(p.face.there && p.face.apart ? "eyes found, and a face for expressions, each eye with lids of its own" : p.face.there ? "eyes found, and a face for expressions" : p.eyes.there ? "eyes found" : "no moving eyes on this model");
     if (p.wear.there) say("wings and two outfits found");
+    if (p.lamp.there) say("the ankle tracker's light has its own place on the shin");
     if (p.piece.there) say("clothing that comes off found: %d bones", p.piece.n);
     if (!p.tail) return say("no tail on this character: its hip bones are where the game has them");
     char line[300] = "";
@@ -1748,6 +1941,14 @@ bool follow(Track& tr, const uint8_t* now, bool mayRead, const char* who) {
         tr.skel = nullptr;
         return false;
     }
+    // Another character: its body says whose numbers fit, the ones with which more of it is found.
+    if (tr.model != kLucia && tr.model != kJason && p.avatar()) {
+        static Plan other;   // only this thread's
+        const auto found = [](const Plan& a) { return a.hair.chains + 2 * a.eyes.there + 2 * a.face.there + 2 * a.wear.there + 2 * a.piece.there; };
+        if (makePlan(now, other, 1) && found(other) > found(p)) p = other;
+        static int said = 0;
+        if (said < 50) ++said, say("another character: moves with %s's settings", p.who ? "Lucia" : "Jason");
+    }
     const double took = nowMs() - p0;
     // a change of clothes or weapon keeps the swing; another shape or a new skeleton starts it anew
     if (!p.tail || !tr.wasTail || now != tr.skel || memcmp(&p.shape, &tr.shown, sizeof tr.shown)) tr.newTail.store(true);
@@ -1944,7 +2145,9 @@ void motion(Track& tr) {
         if (&tr == g_track && !use && ++misfit % 300 == 100 && whys < 20) ++whys, say("direction: still from the scripts: the matrix is %.1f degrees and %.2f m off (kind %d, object %s)", turnOff * 57.3f, placeOff, kind, e ? "there" : "missing");
     }
     if (g_bones.load(std::memory_order_relaxed)) {
-        const uint8_t* self = bodyOf(tr.ped);
+        // not of somebody who is hidden (your own body while you play another character), and not of the picture in a menu
+        const bool shown = &tr == g_track || ((tr.model == kJason || tr.model == kLucia) && (ENTITY::IS_ENTITY_VISIBLE(tr.ped) & 0xFF));
+        const uint8_t* self = shown ? bodyOf(tr.ped) : nullptr;
         tr.self.store(self, std::memory_order_release);
         // Are they drawn where the game has them? Its own word for the head against ours, for the log.
         float m[16];
@@ -2088,7 +2291,7 @@ bool hasTail(const uint8_t* part) {
     return false;
 }
 
-// Every other Jason and Lucia: watched every frame, let go the moment they are gone.
+// Every other Jason and Lucia, and every other character with our tail (the one in a menu's picture too): watched every frame, let go the moment they are gone.
 double g_listMs = 0, g_listMost = 0;
 uint32_t g_lists = 0;
 void others(const Ped& me, const uint8_t* mine) {
@@ -2128,7 +2331,7 @@ void others(const Ped& me, const uint8_t* mine) {
         for (const int to = std::min(n, at + 24); at < to; ++at) {
             if (all[at] == me || !ENTITY::DOES_ENTITY_EXIST(all[at])) continue;
             const uint32_t model = ENTITY::GET_ENTITY_MODEL(all[at]);
-            if (model != kJason && model != kLucia) continue;
+            if (model != kJason && model != kLucia && skeletonOf(all[at]) != wanted) continue;   // another character: only the very body that was posed
             Track* room = nullptr;
             bool have = false;
             for (int j = 1; j < kTracks; ++j) {
@@ -2238,19 +2441,28 @@ void viewBack(Ped me, int mode, double t, bool up) {
     }
 }
 
-// Dirt from the ground and blood come off the one you play, when that is an avatar: the game's own characters get dirty as in the game. Rain stays wet.
+// Dirt from the ground and blood come off every Jason and Lucia that is an avatar, also the one you don't play (in a scene on the beach she
+// kept the sand while he was played). The game's own characters get dirty as in the game. Rain stays wet.
 void stayClean(const Ped& me, bool good) {
     static double last = -1e9;
     static int can = -1;
-    if (!good || !g_clean.load(std::memory_order_relaxed) || nowMs() - last < 2000) return;
+    static bool saidOther = false;
+    if (!g_clean.load(std::memory_order_relaxed) || nowMs() - last < 2000) return;
     last = nowMs();
-    const Plan* plan = g_track[0].plan.load(std::memory_order_acquire);
-    if (!plan || !plan->avatar()) return;
-    if (can < 0) {
-        can = nativeExists(0x597BAD5A9A7A26AAull) && nativeExists(0x5A5BA7E8701DD98Aull);
-        say(can ? "stay clean: dirt and blood come off every two seconds" : "stay clean: this game has no such call");
+    for (int j = 0; j < kTracks; ++j) {
+        Track& tr = g_track[j];
+        if (j ? !tr.used || (tr.model != kJason && tr.model != kLucia) || tr.ped == me || !ENTITY::DOES_ENTITY_EXIST(tr.ped) : !good) continue;
+        const Plan* plan = tr.plan.load(std::memory_order_acquire);
+        if (!plan || !plan->avatar()) continue;
+        if (can < 0) {
+            can = nativeExists(0x597BAD5A9A7A26AAull) && nativeExists(0x5A5BA7E8701DD98Aull);
+            say(can ? "stay clean: dirt and blood come off every two seconds" : "stay clean: this game has no such call");
+        }
+        if (!can) return;
+        const Ped who = j ? tr.ped : me;
+        PED::CLEAR_PED_ENV_DIRT(who), PED::CLEAR_PED_BLOOD_DAMAGE(who);
+        if (j && !saidOther) say("stay clean: %s in the scene too", whoIs(tr.model)), saidOther = true;
     }
-    if (can) PED::CLEAR_PED_ENV_DIRT(me), PED::CLEAR_PED_BLOOD_DAMAGE(me);
 }
 
 // The phone is held up to be read: first person while it is, and the view from before afterwards. In a call, with the phone at the ear,
@@ -2346,6 +2558,8 @@ bool phoneView(const Ped& me, bool good, int mode) {
 }
 
 void scriptMain() {
+    if (oldFileThere())   // said even with the log switched off
+        logLine("[ViceDynamics] VicePhysics.asi is in the mods folder too. That is this plugin's older version: close the game and delete it");
     if (!checkGame()) for (;;) WAIT(1000);
     LARGE_INTEGER hz;
     QueryPerformanceFrequency(&hz);
@@ -2360,7 +2574,7 @@ void scriptMain() {
         WAIT(1000);
         t0 = nowMs();
     }
-    say("0.15.0-rc6 ready: tiny head in first person, moving tail on every Jason and Lucia (hook put in in %.1f ms)", nowMs() - t0);
+    say("0.15.0-rc7 ready: tiny head in first person, moving tail on every Jason and Lucia (hook put in in %.1f ms)", nowMs() - t0);
 
     Track& mine = g_track[0];
     int lastMode = -9, reports = 0, eyeTold = 0, gazeTold = 0;
@@ -2527,6 +2741,7 @@ void scriptMain() {
             if (beat.late || beat.n) say("direction: the scripts were late in %u passes; in turns it changes pace by %.0f %% from frame to frame against the clock, %.0f %% against an even beat (%u frames); used: %s", beat.late, beat.n ? beat.wall / float(beat.n) * 100 : 0.f, beat.n ? beat.even / float(beat.n) * 100 : 0.f, beat.n, mine.evenBeat.load() ? "the even beat" : "the clock");
             if (const uint32_t gone = mine.halfGone.exchange(0)) say("tail: the game left bones in between out in %u passes", gone);
             if (const Plan* plan = g_track[0].plan.load(std::memory_order_acquire)) sayChanged(*plan);
+            if (const float off = mine.chestSize.exchange(0); off > 0.02f) say("chest: the game had it up to %.0f %% off the model's size; kept as in the model", off * 100);
             if (const float off = mine.puff.exchange(0); off > 0.02f) say("bones: the game had bone %d %.0f %% off its size; put right", mine.puffed.load(), off * 100);
             if (const uint32_t n = mine.piecePasses.exchange(0)) say("clothing that comes off: %s, %u passes, the game left bones out in %u", g_piece[mine.plan.load() && mine.plan.load()->who == 1].load() ? "worn" : "off", n, mine.pieceGone.exchange(0));
             if (const uint32_t n = mine.wearPasses.exchange(0)) say("wings and clothes: %u passes, the game left bones out in %u, %.3f ms at most; %s, wings %s; the game had bone %04X %.0f %% off its size", n, mine.wearGone.exchange(0), mine.wearMost.exchange(0), kClothes[g_clothes.load() == 1], g_wings.load() ? "on" : "off", mine.wearPuffed.load(), mine.wearPuff.exchange(0) * 100);
@@ -2593,20 +2808,30 @@ void KEROSENE_CALL onBones(void*, int32_t v) {
 void KEROSENE_CALL drawBones(void*, const KeroHudFrameV1*) {
     const KeroseneApiV1* k = g_kero;
     if (!k || !g_bones.load(std::memory_order_relaxed) || g_dead.load(std::memory_order_relaxed)) return;
-    static bones::Shown now;   // only this function's
+    // The picture on the screen is older than the body in the game's memory: each body is drawn as it was that many frames ago.
+    struct Past { bones::Shown shown; float m[16]; double at; const Plan* plan; };
+    static Past past[kTracks][4];   // only this function's
+    static uint32_t turn = 0;
+    ++turn;
+    const uint32_t late = uint32_t(std::max(0, std::min(3, g_bonesLate.load(std::memory_order_relaxed))));
     const double t0 = nowMs();
     int drawn = 0;
     for (Track& tr : g_track) {
         if (&tr != g_track && g_bonesOf.load(std::memory_order_relaxed) == 0) break;
         const uint8_t* self = tr.self.load(std::memory_order_acquire);
-        float m[16];
-        if (!self || !tr.plan.load(std::memory_order_acquire) || !copyFrom(m, self + 0x40, sizeof m) || !isTurn(m)) continue;
+        Past* mine = past[&tr - g_track];
+        Past& now = mine[turn & 3];
+        now.at = 0, now.plan = tr.plan.load(std::memory_order_acquire);
+        if (!self || !now.plan || !copyFrom(now.m, self + 0x40, sizeof now.m) || !isTurn(now.m)) continue;
         {
             Hold h;
             if (nowMs() - tr.shownAt > 250) continue;   // not posed any more: out of sight
-            now = tr.shown_;
+            now.shown = tr.shown_;
         }
-        drawn += bones::draw(now, m, g_bonesHow.load(std::memory_order_relaxed) == 0, g_bonesFingers.load(std::memory_order_relaxed) != 0,
+        now.at = nowMs();
+        const Past& then = mine[(turn - late) & 3];
+        const Past& use = then.at > 0 && now.at - then.at < 1000 && then.plan == now.plan ? then : now;
+        drawn += bones::draw(use.shown, use.m, g_bonesHow.load(std::memory_order_relaxed) == 0, g_bonesFingers.load(std::memory_order_relaxed) != 0,
             [&](tail::V w, float* xy) { const float at[3] = {w.x, w.y, w.z}; return k->world_to_screen(k->context, at, xy) == KEROSENE_OK && std::isfinite(xy[0]) && std::isfinite(xy[1]); },
             [&](float x0, float y0, float x1, float y1, float wide, uint32_t color) { k->draw_line(k->context, x0, y0, x1, y1, wide, color); });
     }
@@ -2645,18 +2870,20 @@ void allNormal() {
     g_reachOn.store(1), g_reachOut.store(kReachOut), g_reachUp.store(kReachUp);
     for (auto& who : g_eye) for (int i = 0; i < kEyeSettings; ++i) who[i].store(kEyeSetting[i].normal);
     for (int w = 0; w < 2; ++w) { g_mood[w].store(0); for (int i = 0; i < kFaceSettings; ++i) g_faceSet[w][i].store(kFaceSetting[i].normal); }
-    g_faceOn.store(1), g_log.store(1), g_eyeFollow.store(1), g_lidFollow.store(1), g_eyeShut.store(0), g_eyeShutLying.store(0), g_bones.store(0), g_bonesOf.store(0), g_bonesHow.store(0), g_bonesFingers.store(1), g_eyeHold[0].store(0), g_eyeHold[1].store(0);
+    g_faceOn.store(1), g_log.store(1), g_eyeFollow.store(1), g_lidFollow.store(1), g_eyeShut.store(0), g_eyeShutLying.store(0), g_bones.store(0), g_bonesOf.store(0), g_bonesHow.store(0), g_bonesFingers.store(1), g_bonesLate.store(1), g_eyeHold[0].store(0), g_eyeHold[1].store(0);
 }
 
 }  // namespace
 
-KEROSENE_ADDON_MANIFEST("local.vicephysics", "VicePhysics", "0.15.0-rc6", 1);
+// The id stays the old one: Kerosene keeps the values and the on/off switch under it, and turns away a second add-on with the same id,
+// so the old file beside this one gets no page.
+KEROSENE_ADDON_MANIFEST("local.vicephysics", "ViceDynamics", "0.15.0-rc7", 1);
 extern "C" KEROSENE_EXPORT int32_t KEROSENE_CALL kerosene_addon_info(KeroseneAddonInfoV1* out) {
     if (!out) return KEROSENE_BAD_ARG;
     out->abi_major = KEROSENE_ADDON_ABI_MAJOR, out->abi_minor = 1, out->flags = 0;
     snprintf(out->id, sizeof out->id, "local.vicephysics");
-    snprintf(out->name, sizeof out->name, "VicePhysics");
-    snprintf(out->version, sizeof out->version, "0.15.0-rc6");
+    snprintf(out->name, sizeof out->name, "ViceDynamics");
+    snprintf(out->version, sizeof out->version, "0.15.0-rc7");
     return KEROSENE_OK;
 }
 static const char* const kBonesOf[] = {"Yours", "Both"};
@@ -2664,8 +2891,9 @@ static const char* const kBonesHow[] = {"Bars", "Lines"};
 extern "C" KEROSENE_EXPORT int32_t KEROSENE_CALL kerosene_addon_init(const KeroseneApiV1* api) {
     if (!api || api->abi_major != KEROSENE_ADDON_ABI_MAJOR || !KEROSENE_API_HAS(api, item_set_saved)) return KEROSENE_UNSUPPORTED_ABI;
     void* const c = api->context;
+    carryOver();   // Kerosene reads the values at the first row that is to be kept
     allNormal();   // the rows start there too; saved values come in on the next frame
-    const KeroMenu top = api->menu_create(c, "VicePhysics");
+    const KeroMenu top = api->menu_create(c, "ViceDynamics");
     if (!top) return KEROSENE_ERROR;
     auto keep = [&](KeroItem row) { if (row) api->item_set_saved(c, row, 1); return row; };
     keep(api->add_toggle(c, top, "Tail Movement", "Off: the tails stay stiff. Default: on.", 1, onSwitch, &g_tailOn));
@@ -2679,7 +2907,7 @@ extern "C" KEROSENE_EXPORT int32_t KEROSENE_CALL kerosene_addon_init(const Keros
     keep(api->add_toggle(c, top, "Hide Tail in Vehicles", "In cars, planes and helicopters. Default: on.", 1, onSwitch, &g_hideTail));
     keep(api->add_toggle(c, top, "Hide Tail on Boats", "On boats and jet skis. Default: off.", 0, onSwitch, &g_hideBoat));
     keep(api->add_toggle(c, top, "Hide Tail on Bikes", "On motorbikes, bicycles and quads. Default: off.", 0, onSwitch, &g_hideBike));
-    keep(api->add_toggle(c, top, "Stay Clean", "Dirt and blood on your avatar go away by themselves, every two seconds. The game's own Jason and Lucia get dirty as usual. Default: on.", 1, onSwitch, &g_clean));
+    keep(api->add_toggle(c, top, "Stay Clean", "Dirt and blood on your avatars go away by themselves, every two seconds, also on the one you don't play. The game's own Jason and Lucia get dirty as usual. Default: on.", 1, onSwitch, &g_clean));
     keep(api->add_toggle(c, top, "First Person with the Phone", "On foot: while you look at the phone. In a call the view stays as it is. Stuck in first person? Switch this off, then on. Default: on.", 1, onSwitch, &g_phoneView));
     if (hairOn()) keep(api->add_toggle(c, top, "Fold Ears in Vehicles", "Under a roof the ears lie back and the hair lies flat. Default: on.", 1, onSwitch, &g_foldEars));
     keep(api->add_toggle(c, top, "Close Eyes in a Ragdoll", "The eyes close while you are knocked down and limp. Default: off.", 0, onSwitch, &g_eyeShut));
@@ -2743,7 +2971,7 @@ extern "C" KEROSENE_EXPORT int32_t KEROSENE_CALL kerosene_addon_init(const Keros
     }
     if (KEROSENE_API_HAS(api, world_to_screen)) {   // Kerosene 0.15 and later can draw
         KeroHudDescV1 d{};
-        d.size = sizeof d, d.id = "bones", d.name = "Bones", d.description = "The skeleton over the picture. Switched on in VicePhysics: Show Bones.", d.width = 1920, d.height = 1080, d.scale = 1, d.flags = KEROSENE_HUD_FULLSCREEN, d.draw = drawBones;
+        d.size = sizeof d, d.id = "bones", d.name = "Bones", d.description = "The skeleton over the picture. Switched on in ViceDynamics: Show Bones.", d.width = 1920, d.height = 1080, d.scale = 1, d.flags = KEROSENE_HUD_FULLSCREEN, d.draw = drawBones;
         g_bonesHud = api->hud_create(c, &d);
         const KeroMenu looks = g_bonesHud ? api->menu_create(c, "Bones") : 0;
         if (looks) {
@@ -2752,11 +2980,13 @@ extern "C" KEROSENE_EXPORT int32_t KEROSENE_CALL kerosene_addon_init(const Keros
             keep(api->add_list(c, looks, "Whose", "The one you play, or Jason and Lucia both. Default: Yours.", kBonesOf, 2, 0, onPlain, &g_bonesOf));
             keep(api->add_list(c, looks, "Style", "Bars as thick as real ones, or thin lines. Default: Bars.", kBonesHow, 2, 0, onPlain, &g_bonesHow));
             keep(api->add_toggle(c, looks, "Fingers", "Off: the hands stay clear. Default: on.", 1, onSwitch, &g_bonesFingers));
+            keep(api->add_int(c, looks, "Frames Behind", "If the bones run ahead of a running body, take more; if they trail behind it, less. Default: 1.", 1, 0, 3, 1, "%d", onPlain, &g_bonesLate));
             api->add_link(c, top, "Bones", "Show the skeleton in the game.", looks);
         }
     }
     api->add_link(c, top, "Eating and Drinking", "Changes count at once and are kept.", page);
     g_kero = api;
+    if (oldFileThere()) api->notify(c, "ViceDynamics: delete the old VicePhysics.asi from the mods folder");
     return KEROSENE_OK;
 }
 // Switched off in Addon Settings: the page goes, the plugin itself runs on with its normal values.

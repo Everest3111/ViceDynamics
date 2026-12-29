@@ -1,4 +1,4 @@
-// Made from the built models. Not by hand.
+// Made by vicepeds-work/jacket/mkpiece.py from the built models. Not by hand.
 #pragma once
 namespace piece {
 struct Copy { int worn, of, tag; };   // WORN 1: carries clothing that comes off, 0: what shows without it; goes wherever the body's bone OF goes, and rests exactly on it

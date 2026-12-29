@@ -3,7 +3,7 @@
 The plugin moves spare bones that the game's own body already has. In your character's skeleton you **move** them to where the
 tail, ears and hair are (don't turn them) and weight the mesh to them. Without the plugin those parts are then simply stiff.
 
-> **Easier:** the [ViceDynamics Importer](IMPORTER.md) does this for tail, ears and hair, and writes the settings file. This page is for doing it by hand, and for eyes.
+> **Easier:** the [VicePeds Continued Importer](https://github.com/Everest3111/VicePeds-Continued/blob/main/docs/IMPORTER.md) does this for tail, ears and hair, and writes the settings file. This page is for doing it by hand, and for eyes.
 
 ## Tail: six joints, from the hips to the tip
 
@@ -86,8 +86,8 @@ as it is. A guide and lines for the settings file will come when they are finish
 
 > It passes the tests outside the game, but hasn't been tried in the game yet. The lines for the eyes are new in 0.15.0.
 
-A plain text file with your character's numbers, so you don't have to change the source: `mods\VicePhysics\jason.txt` for the
-character in Jason's place, `mods\VicePhysics\lucia.txt` for the one in Lucia's. It is read once, when the game starts.
+A plain text file with your character's numbers, so you don't have to change the source: `mods\ViceDynamics\jason.txt` for the
+character in Jason's place, `mods\ViceDynamics\lucia.txt` for the one in Lucia's. It is read once, when the game starts.
 
 ```
 # the numbers are only an example

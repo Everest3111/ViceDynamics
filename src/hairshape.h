@@ -28,7 +28,7 @@ constexpr Table kTable[2][kChains] = {
      {"left hair", kSide, 1, {0x9EE1, 0}, {{0.007f, 0.062f, 0.108f}, {}}, {0.147f, 0.143f, 0.079f}, 18, 12},
      {"right hair", kSide, 1, {0x4052, 0}, {{-0.036f, 0.073f, 0.114f}, {}}, {-0.179f, 0.176f, 0.083f}, 33, 24},
      {"front lock", kLock, 2, {0x5766, 0x7CE0}, {{-0.020f, -0.017f, 0.153f}, {0.031f, -0.107f, 0.148f}}, {0.082f, -0.197f, 0.142f}, 33, 45}}};
-// A second character in Lucia's place (short ears, a full mane)
+// The second Lucia (puppy ears, a full mane)
 constexpr Table kSecond[kChains] = {
     {"left ear", kEar, 2, {0xBCA3, 0xC068}, {{0.091f, -0.0124f, 0.1697f}, {0.145f, -0.0474f, 0.2767f}}, {0.1679f, -0.1633f, 0.2114f}, 25, 30},
     {"right ear", kEar, 2, {0xBCC9, 0x1C5B}, {{-0.091f, -0.0124f, 0.1697f}, {-0.145f, -0.0474f, 0.2767f}}, {-0.1679f, -0.1633f, 0.2114f}, 25, 30},

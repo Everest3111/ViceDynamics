@@ -95,7 +95,7 @@ struct Tune {
 
 // The floaty way: every joint gives way in every direction, and the air holds the tail back wherever the body goes. So it lifts and streams
 // behind in a run, hangs when the body rises, rises when it falls, and glides back to rest without swinging on. Our own workings; the numbers
-// come from laying this tail over a video of the same avatar elsewhere (side view, 13 seconds of walking, stopping and jumping): the
+// come from laying this tail over a video of the user's avatar elsewhere (side view, 13 seconds of walking, stopping and jumping): the
 // mismatch fell from 0.21 to 0.095, and every start of the search ended at the same place.
 struct Float { float spring, damp; };                         // radians a second; share of critical damping
 constexpr Float kFloatTail{30.f, 1.25f};                      // (Settle Speed is 120 %, which makes it 1.5)

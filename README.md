@@ -4,7 +4,6 @@
   <a href="#will-it-work-with-my-character">Will it work?</a> ·
   <a href="#install">Install</a> ·
   <a href="#using-it">Using it</a> ·
-  <a href="docs/IMPORTER.md">Importer</a> ·
   <a href="#settings">Settings</a> ·
   <a href="#what-the-log-is-for">The log</a> ·
   <a href="#troubleshooting">Troubleshooting</a> ·
@@ -15,38 +14,39 @@
 
 <p align="center">
   <a href="https://github.com/Everest3111/ViceDynamics/releases/tag/v0.14.0"><img src="docs/badge-release.svg" alt="Release: v0.14.0"></a>
-  <a href="https://github.com/Everest3111/ViceDynamics/releases/tag/v0.15.0-rc6"><img src="docs/badge-prerelease.svg" alt="Pre-release: v0.15.0-rc6"></a>
+  <a href="https://github.com/Everest3111/ViceDynamics/releases/tag/v0.15.0-rc7"><img src="docs/badge-prerelease.svg" alt="Pre-release: v0.15.0-rc7"></a>
 </p>
 
 <p align="center"><img src="docs/importer-preview.gif" width="640" alt="A blue and a pink dummy standing, walking and running with their bones shown, the tails, ears and hair moving"></p>
 
 <p align="center"><img src="docs/preview.gif" width="640" alt="Two furry characters standing on a street at night, their tails, ears and hair moving"></p>
 
-> **VicePhysics is now called ViceDynamics.** It is the same project with a new name. The downloads up to 0.15.0-rc6 still have the old name inside:
-> the file `VicePhysics.asi`, the **VicePhysics** page in Kerosene, the settings folder, the log lines and the importer's window. The next version changes them.
+> **This was VicePhysics.** From 0.15.0-rc7 the file is `ViceDynamics.asi`. **Delete the old `VicePhysics.asi`** when you update: with both, only one of them runs.
+> Your settings come along by themselves.
 
 VicePeds Continued puts your character into the game. ViceDynamics makes the rest of them move.
 
 The game only knows how to animate people, so a tail or long ears stay stiff as a board, the eyes stare straight ahead, a muzzle blocks
 the view in first person, and a burger stops short of the mouth. This plugin takes care of all of it, live while you play, with sliders to make it yours.
 
-New: the **[ViceDynamics Importer](docs/IMPORTER.md)** puts your own character into the game and finds its tail, ears and hair for you, with two dummies to build on.
+It is an **optional plugin for [VicePeds Continued](https://github.com/Everest3111/VicePeds-Continued)**. To make your own character, use the
+[VicePeds Continued Importer](https://github.com/Everest3111/VicePeds-Continued/blob/main/docs/IMPORTER.md): it finds the tail, ears and hair for you, with two dummies to build on.
 
 > Downloads are under [Releases](https://github.com/Everest3111/ViceDynamics/releases).
 > This page describes the pre-release. The moving eyes, the facial expressions and what belongs to them aren't in 0.14.0, and some defaults were different there.
-> ViceDynamics is a mod of its own. [VicePeds Continued](https://github.com/Everest3111/VicePeds-Continued) is by the same author and carries on the original VicePeds by FrosttysBots.
+> [VicePeds Continued](https://github.com/Everest3111/VicePeds-Continued) is by the same author and carries on the original VicePeds by FrosttysBots.
 
 > **Coming from 0.15.0-rc4 or older? Please update.** 0.15.0-rc4 can crash the game while its log is on, and all versions before 0.15.0-rc5 moved the
 > tail the wrong way in turns and runs. Both are fixed. What still needs testing is in [Known issues](KNOWN-ISSUES.md).
 
 > **Made for furry avatars,** and tested with one in Jason's and one in Lucia's place.
-> **Bring your own character (BYOC) is experimental:** the [importer](docs/IMPORTER.md) does most of the preparation now, but is new itself. See
+> **Bring your own character (BYOC) is experimental:** the [importer](https://github.com/Everest3111/VicePeds-Continued/blob/main/docs/IMPORTER.md) does most of the preparation now, but is new itself. See
 > [Will it work with my character?](#will-it-work-with-my-character)
 
 > **Facial expressions are experimental and still being worked on.** So far they only work on the two characters this was made with. See
 > [Facial expressions](#facial-expressions-experimental)
 
-> **Story mode only,** with your own copy of the game. There are no game files here, and no characters apart from the two plain dummies.
+> **Story mode only,** with your own copy of the game. There are no game files or characters here.
 
 ## What it does
 
@@ -108,14 +108,14 @@ Tails, ears, hair and eyes also move on the other lead when they stand by, and i
 
 So far only two furry avatars have been tested. Bringing your own character is **experimental**: expect to edit the model and to write a small settings file for it. If you try one, open an issue and tell how it went.
 
-**The easy way is the [ViceDynamics Importer](docs/IMPORTER.md):** it finds the tail, ears and hair of your model by their bones and writes the settings file for you. The
+**The easy way is the [VicePeds Continued Importer](https://github.com/Everest3111/VicePeds-Continued/blob/main/docs/IMPORTER.md):** it finds the tail, ears and hair of your model by their bones and writes the settings file for you. The
 import is tested, but a character made with it hasn't been played in the game yet, so please tell how yours goes.
 
 A character straight from the original VicePeds importer won't get a moving tail or ears by itself:
 
 | Your character | What you get |
 | --- | --- |
-| In Jason's or Lucia's place through the **[ViceDynamics Importer](docs/IMPORTER.md)**, with bones in its tail, ears and hair | Moving tail, ears and hair. New, not tried in the game yet |
+| In Jason's or Lucia's place through the **[VicePeds Continued Importer](https://github.com/Everest3111/VicePeds-Continued/blob/main/docs/IMPORTER.md)**, with bones in its tail, ears and hair | Moving tail, ears and hair. New, not tried in the game yet |
 | Prepared by hand, in **Jason's or Lucia's place**, with the tail joints from [docs/MODELS.md](docs/MODELS.md) | A moving tail. Its shape is read from the model |
 | The same, with ear and hair joints **and a [settings file](docs/MODELS.md#the-settings-file)** with its numbers | Moving ears and hair too. The file hasn't been tried in the game yet |
 | The same, with eye bones and their lines in the settings file | Moving eyes and blinking too. New in 0.15.0; for other characters not tried in the game yet |
@@ -132,16 +132,16 @@ tail.
 | --- | --- |
 | The game | The Xbox Series version, build **1.0.2.1**. With any other version the plugin does nothing |
 | [ViceHook](https://github.com/0x000NULL/vicehook) | Loads the plugin. Built with the SDK of **0.29.2**, last played with **0.35.0** |
-| [VicePeds Continued](https://github.com/Everest3111/VicePeds-Continued) | Puts your character into the game. It has no download yet: until then the [original VicePeds](https://github.com/FrosttysBots/VicePeds/releases/latest) 1.0.6 does it, with the same file names |
+| [VicePeds Continued](https://github.com/Everest3111/VicePeds-Continued) | Puts your character into the game. Get it under its [Releases](https://github.com/Everest3111/VicePeds-Continued/releases) |
 | [Kerosene](https://github.com/ACDevkit/Kerosene) | Optional, for the settings menu and **Show Bones**. Last played with 0.15.0 |
-| [ViceDynamics Importer](docs/IMPORTER.md) | Optional, to put your own character in. Needs Python |
+| [VicePeds Continued Importer](https://github.com/Everest3111/VicePeds-Continued/blob/main/docs/IMPORTER.md) | Optional, to put your own character in. Needs Python |
 
 ## Install
 
-1. Get your character into the game first, in Jason's or Lucia's place, with VicePeds Continued or the [ViceDynamics Importer](docs/IMPORTER.md), and check that it shows up.
+1. Get your character into the game first, in Jason's or Lucia's place, with VicePeds Continued or the [VicePeds Continued Importer](https://github.com/Everest3111/VicePeds-Continued/blob/main/docs/IMPORTER.md), and check that it shows up.
 2. **Close the game.**
-3. Download `VicePhysics-0.15.0-rc6.zip` from [Releases](https://github.com/Everest3111/ViceDynamics/releases) and unzip it, or [build](#build) `VicePhysics.asi` yourself.
-4. Copy `VicePhysics.asi` into the `mods` folder, next to `ViceHook.dll`. It is the folder VicePeds Continued is in too.
+3. Download `ViceDynamics-0.15.0-rc7.zip` from [Releases](https://github.com/Everest3111/ViceDynamics/releases) and unzip it, or [build](#build) `ViceDynamics.asi` yourself.
+4. Copy `ViceDynamics.asi` into the `mods` folder, next to `ViceHook.dll`. It is the folder VicePeds Continued is in too. **If `VicePhysics.asi` is there, delete it.**
 5. Start the game and load your save.
 
 ```
@@ -149,26 +149,26 @@ mods\
 ├── ViceHook.dll
 ├── VicePeds.asi
 ├── Kerosene.asi          optional
-└── VicePhysics.asi       this plugin
+└── ViceDynamics.asi      this plugin
 ```
 
 **To check it,** open `ViceHook.log` in the same folder and look for these lines:
 
 ```
-[VicePhysics] 0.15.0-rc6 ready: ...
-[VicePhysics] tail found: ...
-[VicePhysics] ears and hair found: ...
-[VicePhysics] eyes found
+[ViceDynamics] 0.15.0-rc7 ready: ...
+[ViceDynamics] tail found: ...
+[ViceDynamics] ears and hair found: ...
+[ViceDynamics] eyes found
 ```
 
 **Update:** close the game and copy the new file over the old one. Settings in Kerosene stay.
-**Remove:** close the game and delete `VicePhysics.asi`. It changes no game files and no save.
+**Remove:** close the game and delete `ViceDynamics.asi`. It changes no game files and no save.
 
 ## Using it
 
 There is nothing to switch on, and ViceDynamics has no keys of its own. Load in and move: walk, turn quickly, swim, take a boat.
 
-To change something, open Kerosene (its menu key is in its own README) and go to **Addons > VicePhysics**. Changes count at once, so you can stand in
+To change something, open Kerosene (its menu key is in its own README) and go to **Addons > ViceDynamics**. Changes count at once, so you can stand in
 the street and try. They are kept for next time, every description ends with the default, and every page with numbers has **Reset to Normal**.
 
 **Some starting points**
@@ -188,7 +188,7 @@ the street and try. They are kept for next time, every description ends with the
 
 ## Settings
 
-**VicePhysics**
+**ViceDynamics**
 
 | Setting | Default | What it does |
 | --- | --- | --- |
@@ -300,21 +300,22 @@ the plugin has no code to go online.
 
 | Question | Answer |
 | --- | --- |
-| **Where** | In `ViceHook.log` in the `mods` folder, on lines with `[VicePhysics]`. Open it with any text editor |
+| **Where** | In `ViceHook.log` in the `mods` folder, on lines with `[ViceDynamics]`. Open it with any text editor |
 | **What it notes** | Only the game: which moving parts your character has, how far they swing, where the eyes look, which mood the face shows, when the view, the phone or a vehicle changes something, your ViceDynamics settings, and how much time the plugin takes |
 | **What it doesn't** | No key presses, no screenshots, no names, accounts or passwords, and nothing from other programs |
-| **Switch it off** | **Addons > VicePhysics > Write the Log**. Then only errors are written |
+| **Switch it off** | **Addons > ViceDynamics > Write the Log**. Then only errors are written |
 
 ViceHook and the other plugins write to the same file, and their lines can hold more, such as folder names. So look through it before you share it.
 
 ## Troubleshooting
 
-Everything the plugin does is in `ViceHook.log`, on lines with `[VicePhysics]`.
+Everything the plugin does is in `ViceHook.log`, on lines with `[ViceDynamics]`.
 
 | You see | What it means |
 | --- | --- |
 | The game freezes and closes | With 0.15.0-rc4 the log can cause it: update to the newest version. With that one please report it, with the time |
-| No `[VicePhysics]` lines at all | The file isn't in the folder ViceHook loads from, or ViceHook itself isn't running |
+| `VicePhysics.asi is in the mods folder too` | The older version is still there. Close the game and delete that file |
+| No `[ViceDynamics]` lines at all | The file isn't in the folder ViceHook loads from, or ViceHook itself isn't running |
 | `off: this is not game build 1.0.2.1` | Another game version. It needs an update of the plugin |
 | `off: the game's code for ... is not what 1.0.2.1 has` | Another mod has changed the same place in the game. Try without it |
 | `off: a fault in the pose work` | Something went wrong and the plugin stopped itself. Please report it |
@@ -324,10 +325,10 @@ Everything the plugin does is in `ViceHook.log`, on lines with `[VicePhysics]`.
 | The face never changes | The character has no face bones, or **Expressions** is off. Blinking and looking work without them |
 | `some lines make no sense and were left out` | A line in the character's settings file is wrong |
 | The view stays in first person after the phone | Switch **First Person with the Phone** off and on again, and please report it with the time |
-| No VicePhysics page in Kerosene | Check that the addon isn't switched off in Kerosene's addon settings |
+| No ViceDynamics page in Kerosene | Check that the addon isn't switched off in Kerosene's addon settings |
 
 **Reporting a problem:** look at the [known issues](KNOWN-ISSUES.md) first. If it isn't there, open an issue with your game, ViceHook and Kerosene versions, what you were doing, and the
-`[VicePhysics]` lines from the log. Look through them first and leave out anything private. Don't attach game files.
+`[ViceDynamics]` lines from the log. Look through them first and leave out anything private. Don't attach game files.
 
 ## Build
 
@@ -341,13 +342,13 @@ cmake -S . -B build -A x64 -DVICEHOOK_SDK=../vicehook/template/SDK
 cmake --build build --config Release
 ```
 
-The result is `build/Release/VicePhysics.asi`.
+The result is `build/Release/ViceDynamics.asi`.
 
 ## How it works
 
 The plugin hooks one place, five bytes right after the game has posed a skeleton, so other mods that hook the pose function
 itself (VI-Emotes, ViceHook, Kerosene) have already run. There it moves the joints and writes their places back. It checks the
-game's version and code first and stays out if anything differs. Nothing is written to disk except log lines.
+game's version and code first and stays out if anything differs. Nothing is written to disk except log lines, and once your saved settings with the plugin's new name.
 
 | File | What it is |
 | --- | --- |
@@ -363,7 +364,7 @@ game's version and code first and stays out if anything differs. Nothing is writ
 | `src/gamemood.h`, `src/face.h`, `src/clip.h` | Reading the game's own mood, look and eyelids |
 | `src/arm.h` | Taking the hand to the mouth |
 
-**Planned:** finished facial expressions with a guide for your own character, eyes in the importer, a guide for wings and outfits, and simple
+**Planned:** finished facial expressions with a guide for your own character, a guide for wings and outfits, and simple
 collision for the tail.
 
 ## Credits and licence
@@ -374,8 +375,6 @@ MIT, see [LICENSE](LICENSE). Made to go with [VicePeds Continued](https://github
 
 ViceDynamics is built with the help of AI tools and tested in the game by its author.
 
-The importer has its own licences in its folder, among them the original VicePeds (MIT).
-
-No characters are included, only two plain dummies made for this project. Before you use somebody's avatar, check that its creator's terms allow it.
+No characters are included. Before you use somebody's avatar, check that its creator's terms allow it.
 
 Not affiliated with Rockstar Games, Take-Two Interactive, or any of the projects above.
