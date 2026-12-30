@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/Everest3111/ViceDynamics/releases/tag/v0.14.0"><img src="docs/badge-release.svg" alt="Release: v0.14.0"></a>
-  <a href="https://github.com/Everest3111/ViceDynamics/releases/tag/v0.15.0-rc7"><img src="docs/badge-prerelease.svg" alt="Pre-release: v0.15.0-rc7"></a>
+  <a href="https://github.com/Everest3111/ViceDynamics/releases/tag/v0.15.0-rc8"><img src="docs/badge-prerelease.svg" alt="Pre-release: v0.15.0-rc8"></a>
 </p>
 
 <p align="center"><img src="docs/importer-preview.gif" width="640" alt="A blue and a pink dummy standing, walking and running with their bones shown, the tails, ears and hair moving"></p>
@@ -140,7 +140,7 @@ tail.
 
 1. Get your character into the game first, in Jason's or Lucia's place, with VicePeds Continued or the [VicePeds Continued Importer](https://github.com/Everest3111/VicePeds-Continued/blob/main/docs/IMPORTER.md), and check that it shows up.
 2. **Close the game.**
-3. Download `ViceDynamics-0.15.0-rc7.zip` from [Releases](https://github.com/Everest3111/ViceDynamics/releases) and unzip it, or [build](#build) `ViceDynamics.asi` yourself.
+3. Download `ViceDynamics-0.15.0-rc8.zip` from [Releases](https://github.com/Everest3111/ViceDynamics/releases) and unzip it, or [build](#build) `ViceDynamics.asi` yourself.
 4. Copy `ViceDynamics.asi` into the `mods` folder, next to `ViceHook.dll`. It is the folder VicePeds Continued is in too. **If `VicePhysics.asi` is there, delete it.**
 5. Start the game and load your save.
 
@@ -155,7 +155,7 @@ mods\
 **To check it,** open `ViceHook.log` in the same folder and look for these lines:
 
 ```
-[ViceDynamics] 0.15.0-rc7 ready: ...
+[ViceDynamics] 0.15.0-rc8 ready: ...
 [ViceDynamics] tail found: ...
 [ViceDynamics] ears and hair found: ...
 [ViceDynamics] eyes found
@@ -188,22 +188,27 @@ the street and try. They are kept for next time, every description ends with the
 
 ## Settings
 
+**Experimental** (the first row)
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| Jason's Jacket | on | Off: the jacket is gone. For a model whose jacket comes off |
+| Lucia's Sweater | on | Off: the sweater is gone. For a model whose sweater comes off |
+| Lucia's Clothes | Christmas | Which of the model's two outfits Lucia wears: Christmas or Goth Set. For a model that brings both |
+| Lucia's Wings | on | Off: the wings are gone. For a model with wings |
+| Lucia's Wing Movement | 100 % | 0–200 %. How much the wings swing and flap. 0: stiff |
+
 **ViceDynamics**
 
 | Setting | Default | What it does |
 | --- | --- | --- |
 | Tail Movement | on | Off: the tails stay stiff |
-| Lucia's Clothes | Christmas | Which of the model's two outfits Lucia wears: Christmas or Goth Set. For a model that brings both |
-| Lucia's Wings | on | Off: the wings are gone. For a model with wings |
-| Jason's Jacket | on | Off: the jacket is gone. For a model whose jacket comes off |
-| Lucia's Sweater | on | Off: the sweater is gone. For a model whose sweater comes off |
-| Lucia's Wing Movement | 100 % | 0–200 %. How much the wings swing and flap. 0: stiff |
 | Floaty Motion | off | On: the air holds tail, ears and hair back. They stream behind in a run, rise in a fall and glide back. Off: springier |
 | Hide Head in First Person | on | Off: your own head can block the view |
 | Hide Tail in Vehicles | on | In cars, planes and helicopters |
 | Hide Tail on Boats | off | On boats and jet skis |
 | Hide Tail on Bikes | off | On motorbikes and quads. Some bicycles aren't recognised yet |
-| Stay Clean | on | Dirt and blood on your avatar go away by themselves, every two seconds. The game's own Jason and Lucia get dirty as usual |
+| Stay Clean | on | Dirt and blood on your avatar go away by themselves, every two seconds. The game's own Jason and Lucia get dirty as usual. One switch with **Keep my character clean** in VicePeds Continued, from 1.1.1-rc1 |
 | First Person with the Phone | on | On foot, while you look at the phone. In a call, during a scan with the phone's camera and with gadgets the view stays as it is |
 | Fold Ears in Vehicles | on | Under a roof the ears lie back and the hair lies flat |
 | Close Eyes in a Ragdoll | off | The eyes close while you are knocked down and limp |

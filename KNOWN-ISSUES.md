@@ -5,7 +5,7 @@ Please [open an issue](https://github.com/Everest3111/ViceDynamics/issues).
 
 | Issue | Versions | State |
 | --- | --- | --- |
-| [New parts that still need testing](#new-parts-that-still-need-testing) | 0.15.0-rc7 | Being tested |
+| [New parts that still need testing](#new-parts-that-still-need-testing) | 0.15.0-rc8 | Being tested |
 | [The game's own Jason or Lucia eats beside the mouth](#the-games-own-jason-or-lucia-eats-beside-the-mouth) | Up to 0.15.0-rc5 | Changed in 0.15.0-rc6, please report how it looks |
 | [Tail and ears swing too much on a bicycle](#tail-and-ears-swing-too-much-on-a-bicycle) | Up to 0.15.0-rc4 | Changed in 0.15.0-rc5, please report how it looks |
 | [Ears, hair or clothes get thinner or thicker](#ears-hair-or-clothes-get-thinner-or-thicker) | Up to 0.15.0-rc4 | Fixed in 0.15.0-rc5 for the bones the plugin moves |
@@ -25,6 +25,8 @@ look from far away. Not seen yet, or not long enough:
 - **Ears, mane and face** while talking
 - **Stay Clean:** do dirt and blood go away within about two seconds on your avatar, and stay on the game's own Jason and Lucia?
 - **Jason's Jacket and Lucia's Sweater** (new): no gaps at the shoulders, standing, walking, in a car and far away?
+- **The pause menu's page with Jason and Lucia** (new): do faces, clothes and tails look right there?
+- **Tail Movement off** (new): does the tail hang still without stretching, also in a run and on a bike?
 - **Show Bones** (new): do the bones lie on the body, also when knocked down and in a vehicle?
 - **Close Eyes in a Ragdoll** and **Close Eyes Lying Still** (new)
 
