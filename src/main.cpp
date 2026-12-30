@@ -143,7 +143,17 @@ struct Body {
 struct Last { bool good; Entry hips, up[2 * tail::N]; };
 
 // One body with a tail. The script fills it in; the pose threads read the plan and swing the tail.
+struct Stiff {                      // the tail with its movement switched off (stiffly)
+    const uint8_t* of = nullptr;    // the skeleton it is for; none while the movement is on
+    bool caught = false, good = false;
+    float stood = 0;                // seconds of standing still so far
+    tail::Place hips{};
+    tail::Tune tune;
+    tail::Place at[tail::N]{};      // the joints against the hips
+};
+
 struct Track {
+    Stiff stiff;                    // under busy
     // the script's own
     Ped ped{};
     bool used = false, wasTail = false, haveFacing = false, ragdoll = false, swims = false;
@@ -454,6 +464,32 @@ bool freshen(const Track& tr, Body& body) {
     return true;
 }
 
+// Tail Movement off: the tail is a stick on the hips, in the shape it has with the movement on when somebody stands quietly. That shape is
+// worked out once, on springs of its own, from the way the hips are the first time the body has stood still for a second.
+bool stiffly(Stiff& f, const Plan& plan, const tail::Input& in, tail::Place* out) {
+    using namespace tail;
+    if (f.of != plan.skel) f = Stiff{}, f.of = plan.skel, f.hips = {plan.upright, in.hips.t};
+    if (!f.caught) {
+        const bool quiet = !in.limp && !in.car && !in.water && in.pace < 0.15f && std::fabs(mul(in.hips.q, conj(plan.upright)).w) > 0.94f;   // up to 40 degrees off the rest
+        f.stood = quiet && in.dt < 0.3f ? f.stood + in.dt : 0.f;
+        if (f.stood > 1) f.hips = in.hips, f.caught = true, f.good = false;
+    }
+    const Tune &t = in.tune, &u = f.tune;
+    if (!f.good || t.stiff != u.stiff || t.swing != u.swing || t.settle != u.settle || t.bend != u.bend || t.loosen != u.loosen || t.floaty != u.floaty) {
+        Chain c{};
+        c.upright = plan.upright;
+        Input q{};
+        q.hips = f.hips, q.tune = f.tune = t, q.tune.idle = 0, q.dt = 1.f / 60;
+        Place at[N];
+        for (int i = 0; i < 600; ++i) if (!c.step(plan.shape, q, at)) return false;
+        const Q back = conj(f.hips.q);
+        for (int i = 0; i < N; ++i) f.at[i] = {norm(mul(back, at[i].q)), rot(back, at[i].t - f.hips.t)};
+        f.good = true;
+    }
+    for (int i = 0; i < N; ++i) out[i] = {norm(mul(in.hips.q, f.at[i].q)), in.hips.t + rot(in.hips.q, f.at[i].t)};
+    return true;
+}
+
 template <class SlotOf>
 void swing(Track& tr, const Plan& plan, Entry* local, Entry* object, const SlotOf& slotOf) {
     using namespace tail;
@@ -482,7 +518,6 @@ void swing(Track& tr, const Plan& plan, Entry* local, Entry* object, const SlotO
     const bool anew = tr.newTail.exchange(false);
     if (anew || body.fresh) chain.reset(), tr.turned0 = body.turned, tr.speed0 = body.speed;
     const bool limp = body.limp && last.good, still = !g_tailOn.load(std::memory_order_relaxed);
-    if (still && (body.limp || (!body.hide && tr.folded <= 0))) return void(tr.folded = 0);   // movement switched off: the game's own pose
     const Entry& hold = limp ? last.hips : object[hips];
     Input in{};
     in.tune = tuneOf(plan.who);
@@ -514,11 +549,11 @@ void swing(Track& tr, const Plan& plan, Entry* local, Entry* object, const SlotO
     in.speed = {c * body.speed.x - s * body.speed.y, s * body.speed.x + c * body.speed.y, body.speed.z};
     tr.at = t0, tr.turned0 = body.turned, tr.speed0 = body.speed;
     chain.upright = plan.upright;
+    if (!still) tr.stiff.of = nullptr;
     Place out[2 * N];
-    if (still) for (int i = 0; i < all; ++i) out[i] = {qOf(object[k[i]]), vOf(object[k[i]])};
-    else {
+    {
         Place six[N];
-        if (!chain.step(plan.shape, in, six)) return;
+        if (still ? !stiffly(tr.stiff, plan, in, six) : !chain.step(plan.shape, in, six)) return;
         if (all > N) smooth(plan.shape, plan.half, six, out);
         else memcpy(out, six, sizeof six);
     }
@@ -1108,6 +1143,56 @@ void meet(const uint8_t* skel) {      // a posed body that isn't watched; no loc
     }
 }
 
+// The pause menu shows Jason and Lucia too, on its own page, and the game stops every script while it is open. Nobody looks for new bodies
+// then, so the pose thread itself does: it needs nothing but the skeleton. They stand there, so what the scripts tell of a body isn't missed.
+constexpr int kAway = 3;
+Track g_away[kAway];
+std::atomic<double> g_tickAt{0};                  // when the scripts last ran
+std::atomic_flag g_planBusy = ATOMIC_FLAG_INIT;   // makePlan's tables: one at a time
+struct PlanHold { PlanHold() { while (g_planBusy.test_and_set(std::memory_order_acquire)) YieldProcessor(); } ~PlanHold() { g_planBusy.clear(std::memory_order_release); } };
+std::atomic<const uint8_t*> g_awayNot[128];       // bodies without anything of ours
+std::atomic<uint32_t> g_awayNots{0}, g_awayMet{0};
+std::atomic<double> g_awayNext{0};
+bool makePlan(const uint8_t* skel, Plan& p, int who);
+void take(Track& tr, const Ped& ped, uint32_t model);
+void say(const char* f, ...);
+
+void meetAway(const uint8_t* skel) {
+    for (const auto& n : g_awayNot) if (n.load(std::memory_order_relaxed) == skel) return;
+    if (nowMs() < g_awayNext.load(std::memory_order_relaxed) || g_planBusy.test_and_set(std::memory_order_acquire)) return;
+    static Plan one, other;   // under g_planBusy
+    static int at = 0;
+    const auto found = [](const Plan& a) { return a.hair.chains + 2 * a.eyes.there + 2 * a.face.there + 2 * a.wear.there + 2 * a.piece.there; };
+    if (makePlan(skel, one, 0) && one.avatar()) {
+        const Plan& fits = makePlan(skel, other, 1) && found(other) > found(one) ? other : one;   // as with other characters: the settings that find more
+        int slot = -1;
+        for (int i = 0; i < kAway && slot < 0; ++i) if (!g_away[i].plan.load()) slot = i;
+        if (slot < 0) slot = at = (at + 1) % kAway;
+        Track& tr = g_away[slot];
+        take(tr, Ped{}, fits.who ? kLucia : kJason);
+        Plan& p = tr.plans[tr.planAt = (tr.planAt + 1) % 4];
+        memcpy(&p, &fits, sizeof p);
+        tr.plan.store(&p, std::memory_order_release);
+        g_awayMet.fetch_add(1);
+    } else {
+        g_awayNot[g_awayNots.fetch_add(1) & 127].store(skel);
+        g_awayNext.store(nowMs() + 20);   // a street full of people: not all in one frame
+    }
+    g_planBusy.clear(std::memory_order_release);
+}
+
+// The scripts run again: they look after every body themselves.
+void scriptsBack() {
+    g_tickAt.store(nowMs());
+    if (!g_awayMet.load() && !g_awayNots.load()) return;
+    uint32_t passes = 0;
+    for (Track& tr : g_away) if (tr.plan.exchange(nullptr)) passes += tr.passes.load();
+    const uint32_t met = g_awayMet.exchange(0), nots = g_awayNots.exchange(0);
+    for (auto& n : g_awayNot) n.store(nullptr);
+    static int told = 0;
+    if (told++ < 40) say("while the scripts stood still (pause menu): %u bodies looked after, %u passes; %u others left alone", met, passes, nots);
+}
+
 // The game's own eyeballs and lids out of the frame this body is posed from. Changes nothing.
 void copyFace(Track& tr, const float* frame) {
     const int bytes = tr.faceBytes.load(std::memory_order_acquire);
@@ -1133,7 +1218,26 @@ void onPosed(uint8_t* skel, float* frame, uint8_t*) {
         }
         return;
     }
-    meet(skel);
+    const double seen = g_tickAt.load(std::memory_order_relaxed);
+    if (seen <= 0 || nowMs() - seen < 150) return meet(skel);
+    __try {
+        for (Track& tr : g_away) {
+            const Plan* plan = tr.plan.load(std::memory_order_acquire);
+            if (!plan || plan->skel != skel) continue;
+            if (*reinterpret_cast<const int*>(skel + 0x1D4) != plan->bones || *reinterpret_cast<const uint8_t* const*>(skel + 0x18) != plan->part) {   // other clothes, or another body
+                tr.plan.store(nullptr);
+                break;
+            }
+            tr.passes.fetch_add(1, std::memory_order_relaxed);
+            work(tr, *plan, skel);
+            return;
+        }
+        meetAway(skel);
+        for (Track& tr : g_away)   // in the same picture already
+            if (const Plan* plan = tr.plan.load(std::memory_order_acquire); plan && plan->skel == skel) return work(tr, *plan, skel);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_dead.store(true);
+    }
 }
 
 // ---- the script ------------------------------------------------------------------------------
@@ -1540,7 +1644,8 @@ bool oldFileThere() {
     return isThere(path, false);
 }
 
-// Kerosene keeps a value as "page/row=value", and the first page had the old name. So its lines get the new one, before Kerosene reads
+// Kerosene keeps a value as "page/row=value". The first page had the old name, and the clothes and wings rows were on it before they got
+// the page Experimental. So their lines get the new names, before Kerosene reads
 // them. A row that is there under the new name already wins. The file as it was stays beside it.
 void carryOver() {
     char path[600];
@@ -1566,13 +1671,21 @@ void carryOver() {
         at = next;
     }
     auto known = [&](const std::string& key) { for (const std::string& l : lines) if (!l.compare(0, key.size(), key)) return true; return false; };
+    const std::string tryOut = "Experimental/";
     std::string out;
     int moved = 0;
     for (const std::string& l : lines) {
         const size_t eq = l.find('=');
-        if (l.compare(0, was.size(), was) || eq == std::string::npos) { out += l; continue; }
+        const bool old = !l.compare(0, was.size(), was), now = !l.compare(0, is.size(), is);
+        if ((!old && !now) || eq == std::string::npos) { out += l; continue; }
+        const size_t from = old ? was.size() : is.size();
+        const std::string row = l.substr(from, eq - from);
+        bool aside = false;
+        for (const char* r : {"Jason's Jacket", "Lucia's Sweater", "Lucia's Clothes", "Lucia's Wings", "Lucia's Wing Movement"}) aside |= row == r;
+        if (now && !aside) { out += l; continue; }
         ++moved;
-        if (!known(is + l.substr(was.size(), eq + 1 - was.size()))) out += is + l.substr(was.size());
+        const std::string& to = aside ? tryOut : is;
+        if (!known(to + row + "=") && !(old && aside && known(is + row + "="))) out += to + l.substr(from);
     }
     if (!moved) return;
     snprintf(cut, kTail, "Kerosene\\addons\\local.vicephysics\\values.ini.new");
@@ -1585,7 +1698,7 @@ void carryOver() {
     CloseHandle(f);
     good = good && CopyFileW(file, before, FALSE) && MoveFileExW(fresh, file, MOVEFILE_REPLACE_EXISTING);
     if (!good) DeleteFileW(fresh);
-    say(good ? "settings: %d saved under the old name VicePhysics are taken over" : "settings: %d are saved under the old name VicePhysics and could not be taken over", moved);
+    say(good ? "settings: %d saved under an old name are taken over" : "settings: %d are saved under an old name and could not be taken over", moved);
 }
 
 // A character's own numbers, in the mods folder. Read once, before the first body is looked at. An older importer wrote them to
@@ -1883,6 +1996,7 @@ bool putHook() {
 // Before the plugin goes (Insert): our hook comes off, then no game thread may still be in our code.
 void onUnload() {
     for (Track& tr : g_track) tr.plan.store(nullptr);
+    for (Track& tr : g_away) tr.plan.store(nullptr);
     if (g_hook) hookRemove(g_hook), g_hook = 0;
     if (!g_stub) return;
     InterlockedExchangePointer(const_cast<void**>(&g_stub->cb), nullptr);
@@ -1937,6 +2051,7 @@ bool follow(Track& tr, const uint8_t* now, bool mayRead, const char* who) {
     Plan& p = tr.plans[tr.planAt = (tr.planAt + 1) % 4];
     const double p0 = nowMs();
     tr.model = ENTITY::GET_ENTITY_MODEL(tr.ped);   // the played one can become another character under the same handle
+    PlanHold hold;
     if (!makePlan(now, p, tr.model == kLucia ? 1 : 0)) {
         tr.skel = nullptr;
         return false;
@@ -2240,7 +2355,7 @@ void motion(Track& tr) {
     }
 
     // In a ragdoll: keep the hips and the tail bones' parents as the game's physics left them, and see whether the tail went with them.
-    if (const Plan* p = tr.plan.load(); p && p->tail && b.limp && g_tailOn.load()) {
+    if (const Plan* p = tr.plan.load(); p && p->tail && b.limp) {
         const uint8_t* buf = nullptr;
         int posed = 0;
         auto entry = [&](int bone, Entry& e) {
@@ -2574,7 +2689,7 @@ void scriptMain() {
         WAIT(1000);
         t0 = nowMs();
     }
-    say("0.15.0-rc7 ready: tiny head in first person, moving tail on every Jason and Lucia (hook put in in %.1f ms)", nowMs() - t0);
+    say("0.15.0-rc8 ready: tiny head in first person, moving tail on every Jason and Lucia (hook put in in %.1f ms)", nowMs() - t0);
 
     Track& mine = g_track[0];
     int lastMode = -9, reports = 0, eyeTold = 0, gazeTold = 0;
@@ -2601,6 +2716,7 @@ void scriptMain() {
             continue;
         }
         partAt = nowMs();
+        scriptsBack();
         watchSettings();
         const Ped me = PLAYER::PLAYER_PED_ID();
         const uint8_t* now = me.valid() ? skeletonOf(me) : nullptr;
@@ -2768,7 +2884,7 @@ void scriptMain() {
 // ---- the page in Kerosene's menu -------------------------------------------------------------------
 // Kerosene finds the two exported functions below by itself. All of this runs on its menu fiber; a row only stores a number.
 const KeroseneApiV1* g_kero = nullptr;
-KeroItem g_row[2][kSettings];
+KeroItem g_row[2][kSettings], g_cleanRow = 0;
 
 void KEROSENE_CALL onNumber(void* user, int32_t v) {
     const auto i = static_cast<int>(reinterpret_cast<intptr_t>(user));
@@ -2877,13 +2993,13 @@ void allNormal() {
 
 // The id stays the old one: Kerosene keeps the values and the on/off switch under it, and turns away a second add-on with the same id,
 // so the old file beside this one gets no page.
-KEROSENE_ADDON_MANIFEST("local.vicephysics", "ViceDynamics", "0.15.0-rc7", 1);
+KEROSENE_ADDON_MANIFEST("local.vicephysics", "ViceDynamics", "0.15.0-rc8", 1);
 extern "C" KEROSENE_EXPORT int32_t KEROSENE_CALL kerosene_addon_info(KeroseneAddonInfoV1* out) {
     if (!out) return KEROSENE_BAD_ARG;
     out->abi_major = KEROSENE_ADDON_ABI_MAJOR, out->abi_minor = 1, out->flags = 0;
     snprintf(out->id, sizeof out->id, "local.vicephysics");
     snprintf(out->name, sizeof out->name, "ViceDynamics");
-    snprintf(out->version, sizeof out->version, "0.15.0-rc7");
+    snprintf(out->version, sizeof out->version, "0.15.0-rc8");
     return KEROSENE_OK;
 }
 static const char* const kBonesOf[] = {"Yours", "Both"};
@@ -2896,18 +3012,21 @@ extern "C" KEROSENE_EXPORT int32_t KEROSENE_CALL kerosene_addon_init(const Keros
     const KeroMenu top = api->menu_create(c, "ViceDynamics");
     if (!top) return KEROSENE_ERROR;
     auto keep = [&](KeroItem row) { if (row) api->item_set_saved(c, row, 1); return row; };
+    const KeroMenu tryOut = api->menu_create(c, "Experimental");
+    if (!tryOut) return KEROSENE_ERROR;
+    keep(api->add_toggle(c, tryOut, "Jason's Jacket", "Off: the jacket is gone. For a model whose jacket comes off. Default: on.", 1, onSwitch, &g_piece[0]));
+    keep(api->add_toggle(c, tryOut, "Lucia's Sweater", "Off: the sweater is gone. For a model whose sweater comes off. Default: on.", 1, onSwitch, &g_piece[1]));
+    keep(api->add_list(c, tryOut, "Lucia's Clothes", "What Lucia wears. For a model that brings two outfits. Default: Christmas.", kClothes, wardrobe::kOutfits, 0, onPlain, &g_clothes));
+    keep(api->add_toggle(c, tryOut, "Lucia's Wings", "Off: the wings are gone. In cars, planes and helicopters they always are. For a model with wings. Default: on.", 1, onSwitch, &g_wings));
+    keep(api->add_int(c, tryOut, "Lucia's Wing Movement", "How much the wings swing and flap. 0: stiff. Default: 100%.", 100, 0, 200, 10, "%d%%", onPlain, &g_wingMove));
+    api->add_link(c, top, "Experimental", "Clothes and wings of models that bring them.", tryOut);
     keep(api->add_toggle(c, top, "Tail Movement", "Off: the tails stay stiff. Default: on.", 1, onSwitch, &g_tailOn));
-    keep(api->add_toggle(c, top, "Jason's Jacket", "Off: the jacket is gone. For a model whose jacket comes off. Default: on.", 1, onSwitch, &g_piece[0]));
-    keep(api->add_toggle(c, top, "Lucia's Sweater", "Off: the sweater is gone. For a model whose sweater comes off. Default: on.", 1, onSwitch, &g_piece[1]));
-    keep(api->add_list(c, top, "Lucia's Clothes", "What Lucia wears. For a model that brings two outfits. Default: Christmas.", kClothes, wardrobe::kOutfits, 0, onPlain, &g_clothes));
-    keep(api->add_toggle(c, top, "Lucia's Wings", "Off: the wings are gone. In cars, planes and helicopters they always are. For a model with wings. Default: on.", 1, onSwitch, &g_wings));
-    keep(api->add_int(c, top, "Lucia's Wing Movement", "How much the wings swing and flap. 0: stiff. Default: 100%.", 100, 0, 200, 10, "%d%%", onPlain, &g_wingMove));
     keep(api->add_toggle(c, top, "Floaty Motion", "The air holds tail, ears and hair back: they stream behind in a run, rise in a fall and glide back. Off: springier. Default: off.", 0, onSwitch, &g_floaty));
     keep(api->add_toggle(c, top, "Hide Head in First Person", "Off: your own head can block the view. Default: on.", 1, onSwitch, &g_hideHead));
     keep(api->add_toggle(c, top, "Hide Tail in Vehicles", "In cars, planes and helicopters. Default: on.", 1, onSwitch, &g_hideTail));
     keep(api->add_toggle(c, top, "Hide Tail on Boats", "On boats and jet skis. Default: off.", 0, onSwitch, &g_hideBoat));
     keep(api->add_toggle(c, top, "Hide Tail on Bikes", "On motorbikes, bicycles and quads. Default: off.", 0, onSwitch, &g_hideBike));
-    keep(api->add_toggle(c, top, "Stay Clean", "Dirt and blood on your avatars go away by themselves, every two seconds, also on the one you don't play. The game's own Jason and Lucia get dirty as usual. Default: on.", 1, onSwitch, &g_clean));
+    g_cleanRow = keep(api->add_toggle(c, top, "Stay Clean", "Dirt and blood on your avatars go away by themselves, every two seconds, also on the one you don't play. The game's own Jason and Lucia get dirty as usual. The same switch as Keep my character clean in VicePeds Continued. Default: on.", 1, onSwitch, &g_clean));
     keep(api->add_toggle(c, top, "First Person with the Phone", "On foot: while you look at the phone. In a call the view stays as it is. Stuck in first person? Switch this off, then on. Default: on.", 1, onSwitch, &g_phoneView));
     if (hairOn()) keep(api->add_toggle(c, top, "Fold Ears in Vehicles", "Under a roof the ears lie back and the hair lies flat. Default: on.", 1, onSwitch, &g_foldEars));
     keep(api->add_toggle(c, top, "Close Eyes in a Ragdoll", "The eyes close while you are knocked down and limp. Default: off.", 0, onSwitch, &g_eyeShut));
@@ -2990,7 +3109,17 @@ extern "C" KEROSENE_EXPORT int32_t KEROSENE_CALL kerosene_addon_init(const Keros
     return KEROSENE_OK;
 }
 // Switched off in Addon Settings: the page goes, the plugin itself runs on with its normal values.
-extern "C" KEROSENE_EXPORT void KEROSENE_CALL kerosene_addon_shutdown() { g_kero = nullptr, g_bonesHud = 0, allNormal(); }
+extern "C" KEROSENE_EXPORT void KEROSENE_CALL kerosene_addon_shutdown() { g_kero = nullptr, g_bonesHud = 0, g_cleanRow = 0, allNormal(); }
+// VicePeds Continued has a switch for the same thing, and asks here (game thread) so that both are one: WANTED 0 or 1 sets Stay Clean, on
+// the page too, and -1 only asks. Bit 0: on. Bit 1: the page is there, so the value is kept here.
+extern "C" __declspec(dllexport) int viceDynamicsStayClean(int wanted) {
+    const KeroseneApiV1* const k = g_kero;
+    if (wanted == 0 || wanted == 1) {
+        g_clean.store(wanted);
+        if (k && g_cleanRow) k->item_set_toggle(k->context, g_cleanRow, wanted);
+    }
+    return (g_clean.load() ? 1 : 0) | (k && g_cleanRow ? 2 : 0);
+}
 
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {
