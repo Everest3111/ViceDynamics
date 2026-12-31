@@ -3,7 +3,7 @@
 The plugin moves spare bones that the game's own body already has. In your character's skeleton you **move** them to where the
 tail, ears and hair are (don't turn them) and weight the mesh to them. Without the plugin those parts are then simply stiff.
 
-> **Easier:** the [VicePeds Continued Importer](https://github.com/Everest3111/VicePeds-Continued/blob/main/docs/IMPORTER.md) does this for tail, ears and hair, and writes the settings file. This page is for doing it by hand, and for eyes.
+> **Easier:** the [VicePeds Continued Importer](https://github.com/Everest3111/VicePeds-Continued/blob/main/docs/IMPORTER.md) does this for tail, ears, hair, eyes and blinking, and writes the settings file. This page is for doing it by hand, and for facial expressions.
 
 ## Tail: six joints, from the hips to the tip
 
@@ -25,7 +25,7 @@ tail, ears and hair are (don't turn them) and weight the mesh to them. Without t
 
 ### Six more joints for a smoother tail
 
-New in 0.15.0-rc5 and hardly tested. For a long, strongly curved tail you can put one more joint into the middle of each piece. They are optional,
+New in 0.15.0. For a long, strongly curved tail you can put one more joint into the middle of each piece. They are optional,
 but it takes all six:
 
 | In the middle of the piece after joint | Game bone | Tag |
@@ -76,18 +76,106 @@ only the two eyeballs the eyes look around but don't blink.
   further.
 - These are the game's upper teeth. That works because your character doesn't show the game's own teeth.
 
-## Facial expressions: not for your own character yet
+## Facial expressions: bones for brows, cheeks and mouth
 
-Expressions are experimental and still being worked on. They hang on more spare bones of the head and need a table of how far each one goes
-for every mood. That table exists only for the two characters this was made with, inside the plugin, so for any other character the face stays
-as it is. A guide and lines for the settings file will come when they are finished. Eyes and blinking don't need any of this.
+> Experimental, and new in 0.15.0. The `face` lines pass the tests outside the game. Nobody has tried them in the game with another
+> character yet.
+
+It works the same in Jason's and in Lucia's place. The game picks a mood, such as happy or hurt, and the plugin slides a few bones of the
+face. The game can't use your avatar's blend shapes, so you give each part of the face a spare bone and say how far it goes.
+
+You don't need every shape. **Brows and the two corners of the mouth are a good start: three bones.**
+
+### The eight shapes
+
+| Shape | What it does | Moods that use it |
+| --- | --- | --- |
+| `browdown` | Brows down | Angry, furious, disgusted, focused, smug, hurt |
+| `browinner` | Inner ends of the brows up | Sad, scared, hurt, surprised, tired, excited, drunk, kissing |
+| `browouter` | Outer ends of the brows up | Surprised, excited, kissing, scared, content |
+| `smile` | Corners of the mouth up | Happy, excited, smug, content, drunk |
+| `frown` | Corners of the mouth down | Sad, furious, disgusted, hurt, scared, angry, tired, kissing, focused |
+| `cheeks` | Cheeks up | Happy, hurt, disgusted, excited, focused, content, furious |
+| `nose` | Nose wrinkled | Furious, disgusted, hurt, angry, focused |
+| `wide` | Eyes wide open | Surprised, scared, excited |
+
+Half-shut and closed eyes come from the `lids` lines, so they need [the bones for the lids](#eyes-up-to-five-bones).
+
+### Step by step
+
+These steps are for Blender. Work on a copy of your model.
+
+1. **Pick a bone for each part of the face.** These seven are the ones the two tested characters use:
+
+   | Bone | Tag | For example |
+   | --- | --- | --- |
+   | FB_Teeth_R_Incisor11_Top | 8EBA | Both brows |
+   | FB_L_MouthBag | 6F58 | Left corner of the mouth |
+   | FB_R_MouthBag | CDE7 | Right corner of the mouth |
+   | FB_Teeth_L_Incisor10_Top | FEF6 | Left cheek |
+   | FB_Teeth_R_Incisor10_Top | 8A67 | Right cheek |
+   | FB_Teeth_L_Canine00_Top | F251 | Nose |
+   | FB_Teeth_R_Canine00_Top | E8F1 | Spare |
+
+   Don't use the lower teeth (names ending in `_Bot`): they hang on the jaw, and the face goes crooked when the mouth opens. A bone that
+   is already used for the eyes, ears or hair can't be used again.
+2. **Move the bone** to the part it moves. Don't turn it. It only slides, so the exact spot doesn't matter.
+3. **Measure the shape.** Switch on your avatar's blend shape, for example the smile, and find the point that moves furthest. How far it
+   moves along x, y and z is what you write in the settings file.
+4. **Paint the weights.** The furthest point gets the full weight, a point that moves half as far gets half, and so on down to nothing. Take
+   that weight away from SKEL_Head. All weights of a point must still add up to 1.
+5. **Do the left and the right side with a bone each** where they move apart, as the corners of the mouth do.
+6. **Switch the blend shapes off again** before you export. The model has to be saved with its neutral face.
+7. **Write the lines** into the [settings file](#the-settings-file): one for each bone and shape.
+
+```
+# the numbers are only an example
+face browdown  8EBA  0 -0.13 0.12  0 0 -0.010
+face browinner 8EBA  0 -0.13 0.12  0 0 0.012
+face smile     6F58  0.03 -0.14 0.02  0.004 0.002 0.012
+face frown     6F58  0.03 -0.14 0.02  0 0 -0.009
+face smile     CDE7  -0.03 -0.14 0.02  -0.004 0.002 0.012
+face frown     CDE7  -0.03 -0.14 0.02  0 0 -0.009
+```
+
+- After the shape come the bone's tag, its place (x y z, from SKEL_Head) and how far it goes at full strength (x y z). A bone has the same
+  place in all of its lines.
+- One bone can take part in several shapes, as the brows do here. The weights are then the same for all of them.
+- 24 bones at most, and none may go further than 20 cm.
+
+### Try it
+
+1. Start the game and look in `ViceHook.log`:
+
+   | It says | What it means |
+   | --- | --- |
+   | `a face for expressions found, from the character's own file: 3 bones` | It works |
+   | `the face in the character's own file doesn't fit this model` | A bone is missing, used twice, or more than 1 cm from the place in the file |
+   | `some lines make no sense and were left out` | A typing mistake in a line |
+
+2. In the menu, open **Jason's Face** or **Lucia's Face** and go through the moods under **Mood**. A mood you pick stays until you set it
+   back to **Automatic**.
+3. Too strong or too weak? Turn **Strength**, or change the numbers in the file and restart the game.
+
+**If something looks wrong:**
+
+| What you see | What to do |
+| --- | --- |
+| The skin tears or gets a hard edge | Let the weights fade out more softly |
+| A part moves the wrong way | Swap the sign of that number: x is the character's left, y backwards, z up |
+| The face never changes | Check that **Expressions** is on and what the log says |
+| The mouth doesn't move with the words | That isn't there yet, on any character |
 
 ## The settings file
 
-> It passes the tests outside the game and has been played with a test dummy. The lines for the eyes are new in 0.15.0.
+> It passes the tests outside the game and has been played with an avatar and a test dummy. The lines for the eyes and the face are new in 0.15.0.
 
 A plain text file with your character's numbers, so you don't have to change the source: `mods\ViceDynamics\jason.txt` for the
 character in Jason's place, `mods\ViceDynamics\lucia.txt` for the one in Lucia's. It is read once, when the game starts.
+
+A new character, one you pick under **Custom Characters**, gets a file of its own in `mods\ViceDynamics\New Characters`, for example
+`My Character.txt`. The name is up to you. The plugin uses the file whose places all fit the character's bones. The line `who lucia` lets it
+move with the menu settings of Lucia's page, without it Jason's count. New in 0.15.0.
 
 ```
 # the numbers are only an example
@@ -100,6 +188,8 @@ eye right 77AA  -0.035 -0.07 0.10
 lids down  F3C2  0 -0.10 0.10  0 0.004 -0.040
 lids up    EA62  0 -0.10 0.10  0 -0.010 0.042
 lids along 04BA  0 -0.10 0.10  0.016 0 0  -0.016 0 0  0 0 0.022  0 0 -0.028
+face smile 6F58  0.03 -0.14 0.02  0.004 0.002 0.012
+face smile CDE7  -0.03 -0.14 0.02  -0.004 0.002 0.012
 ```
 
 | Line | What follows |
@@ -109,9 +199,11 @@ lids along 04BA  0 -0.10 0.10  0.016 0 0  -0.016 0 0  0 0 0.022  0 0 -0.028
 | `eye` | `left` or `right`, the bone's tag, its place (x y z, from SKEL_Head) |
 | `lids` | `down` or `up`, the tag, the place, then how far the bone goes to shut the eyes (x y z) |
 | `lids along` | The tag, the place, then how far the bone goes when the eyes look left, right, up and down (x y z each) |
+| `face` | [The shape](#the-eight-shapes), the tag, the place, then how far the bone goes for that shape (x y z) |
 
 - All lengths are in metres: x to the character's left, y backwards, z up. They have to fit the model to within 1 cm.
-- One `part` line for each ear and each piece of hair, eight at most. Leave out any `eye` or `lids` line you have no bone for. A line starting with `#` is a note.
-- `ViceHook.log` says what was read: `Jason's own file: a tail, 3 parts of ears and hair, eyes`.
+- One `part` line for each ear and each piece of hair, eight at most. Leave out any `eye`, `lids` or `face` line you have no bone for. A line starting with `#` is a note.
+- `ViceHook.log` says what was read: `Jason's own file: a tail, 3 parts of ears and hair, eyes, a face`.
+  For a new character it also says when the file fits: `another character: moves with Jason's settings, its own file: My Character`.
 
 "Left" is the character's own left. Tags are the bones' numbers in hexadecimal.

@@ -13,15 +13,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Everest3111/ViceDynamics/releases/tag/v0.14.0"><img src="docs/badge-release.svg" alt="Release: v0.14.0"></a>
-  <a href="https://github.com/Everest3111/ViceDynamics/releases/tag/v0.15.0-rc8"><img src="docs/badge-v0.15.0-rc8.svg" alt="Pre-release: v0.15.0-rc8"></a>
+  <a href="https://github.com/Everest3111/ViceDynamics/releases/latest"><img src="docs/badge-v0.15.0.svg" alt="Release: v0.15.0"></a>
 </p>
 
 <p align="center"><img src="docs/importer-preview.gif" width="640" alt="A blue and a pink dummy standing, walking and running with their bones shown, the tails, ears and hair moving"></p>
 
 <p align="center"><img src="docs/preview.gif" width="640" alt="Two furry characters standing on a street at night, their tails, ears and hair moving"></p>
 
-> **This was VicePhysics.** From 0.15.0-rc7 the file is `ViceDynamics.asi`. **Delete the old `VicePhysics.asi`** when you update: with both, only one of them runs.
+> **This was VicePhysics.** From 0.15.0 the file is `ViceDynamics.asi`. **Delete the old `VicePhysics.asi`** when you update: with both, only one of them runs.
 > Your settings come along by themselves.
 
 VicePeds Continued puts your character into the game. ViceDynamics makes the rest of them move.
@@ -30,20 +29,18 @@ The game only knows how to animate people, so a tail or long ears stay stiff as 
 the view in first person, and a burger stops short of the mouth. This plugin takes care of all of it, live while you play, with sliders to make it yours.
 
 It is an **optional plugin for [VicePeds Continued](https://github.com/Everest3111/VicePeds-Continued)**. To make your own character, use the
-[VicePeds Continued Importer](https://github.com/Everest3111/VicePeds-Continued/blob/main/docs/IMPORTER.md): it finds the tail, ears and hair for you, with two dummies to build on.
+[VicePeds Continued Importer](https://github.com/Everest3111/VicePeds-Continued/blob/main/docs/IMPORTER.md): it finds the tail, ears, hair and eyes for you, with two dummies to build on.
 
 > Downloads are under [Releases](https://github.com/Everest3111/ViceDynamics/releases).
-> This page describes the pre-release. The moving eyes, the facial expressions and what belongs to them aren't in 0.14.0, and some defaults were different there.
 > [VicePeds Continued](https://github.com/Everest3111/VicePeds-Continued) is by the same author and carries on the original VicePeds by FrosttysBots.
 
-> **Coming from 0.15.0-rc4 or older? Please update.** 0.15.0-rc4 can crash the game while its log is on, and all versions before 0.15.0-rc5 moved the
-> tail the wrong way in turns and runs. Both are fixed. What still needs testing is in [Known issues](KNOWN-ISSUES.md).
+> **Coming from 0.14.0 or older? Please update.** Those moved the tail the wrong way in turns and runs. What still needs testing is in [Known issues](KNOWN-ISSUES.md).
 
 > **Made for furry avatars,** and tested with one in Jason's and one in Lucia's place.
 > **Bring your own character (BYOC) is experimental:** the [importer](https://github.com/Everest3111/VicePeds-Continued/blob/main/docs/IMPORTER.md) does most of the preparation now, but is new itself. See
 > [Will it work with my character?](#will-it-work-with-my-character)
 
-> **Facial expressions are experimental and still being worked on.** So far they only work on the two characters this was made with. See
+> **Facial expressions are experimental and still being worked on.** So far they have only been seen in the game on the two characters this was made with. See
 > [Facial expressions](#facial-expressions-experimental)
 
 > **Story mode only,** with your own copy of the game. There are no game files or characters here.
@@ -59,7 +56,7 @@ It is an **optional plugin for [VicePeds Continued](https://github.com/Everest31
 | **Mane and hair** | Swing as you move, and stream back on bikes and boats |
 | **Wings** (new) | Sway when you walk, lie back in a run, open in a long fall. Hidden in closed vehicles, or switched off |
 
-**Eye simulation** (new in the pre-release, for characters with [eye bones](docs/MODELS.md#eyes-up-to-five-bones))
+**Eye simulation** (new, for characters with [eye bones](docs/MODELS.md#eyes-up-to-five-bones))
 
 | Part | What it does |
 | --- | --- |
@@ -71,13 +68,14 @@ It is an **optional plugin for [VicePeds Continued](https://github.com/Everest31
 <h4 id="facial-expressions-experimental">Facial expressions (experimental, still being worked on)</h4>
 
 The face takes on the mood the game gives the original character: the expressions you pick for a selfie, and moods in scenes and fights.
+When a mood lasts, the face relaxes to a hint of it after a few seconds. A mood you pick in the menu stays as it is.
 
 | Status | What it covers |
 | --- | --- |
 | **Works** | Happy, smug and angry faces, seen in the game with the selfie expressions |
 | **Hardly tested** | Sad, surprised and hurt faces, closing one eye alone for a wink, and moods in cutscenes |
 | **Not there yet** | Talking: the mouth doesn't move with the words. Some faces look a bit odd, mostly around the mouth |
-| **Needs** | A character with face bones. Only the two characters this was made with have them, and there is no guide for adding them to yours yet |
+| **Needs** | A character with face bones. [The guide](docs/MODELS.md#facial-expressions-bones-for-brows-cheeks-and-mouth) shows how to add them to yours, in Jason's or Lucia's place |
 
 Don't like it? Switch **Expressions** off, or turn **Strength** down.
 
@@ -106,22 +104,22 @@ Tails, ears, hair and eyes also move on the other lead when they stand by, and i
 
 ## Will it work with my character?
 
-So far two furry avatars and a test dummy have been played. Bringing your own character is **experimental**: expect to edit the model and to write a small settings file for it. If you try one, open an issue and tell how it went.
+So far three furry avatars, a winged character and a test dummy have been played. Bringing your own character is **experimental**: the importer does most of it, but a model may need changes. If you try one, open an issue and tell how it went.
 
-**The easy way is the [VicePeds Continued Importer](https://github.com/Everest3111/VicePeds-Continued/blob/main/docs/IMPORTER.md):** it finds the tail, ears and hair of your model by their bones and writes the settings file for you. It
-has been played in the game with a test dummy; your model may differ, so please tell how yours goes.
+**The easy way is the [VicePeds Continued Importer](https://github.com/Everest3111/VicePeds-Continued/blob/main/docs/IMPORTER.md):** it finds the tail, ears, hair and eyes of your model and writes the settings file for you. It
+has been played in the game with an avatar and a test dummy; your model may differ, so please tell how yours goes.
 
 A character straight from the original VicePeds importer won't get a moving tail or ears by itself:
 
 | Your character | What you get |
 | --- | --- |
-| In Jason's or Lucia's place through the **[VicePeds Continued Importer](https://github.com/Everest3111/VicePeds-Continued/blob/main/docs/IMPORTER.md)**, with bones in its tail, ears and hair | Moving tail, ears and hair. Tried with a test dummy |
+| Through the **[VicePeds Continued Importer](https://github.com/Everest3111/VicePeds-Continued/blob/main/docs/IMPORTER.md)**, with bones in its tail, ears, hair and eyes | Moving tail, ears, hair and eyes, and blinking. In Jason's or Lucia's place, or as a new character |
 | Prepared by hand, in **Jason's or Lucia's place**, with the tail joints from [docs/MODELS.md](docs/MODELS.md) | A moving tail. Its shape is read from the model |
 | The same, with ear and hair joints **and a [settings file](docs/MODELS.md#the-settings-file)** with its numbers | Moving ears and hair too |
-| The same, with eye bones and their lines in the settings file | Moving eyes and blinking too. New in 0.15.0; for other characters not tried in the game yet |
-| Your own character's **facial expressions** | Not yet. Everything else works without them |
-| In Jason's or Lucia's place, without those joints | No movement. The hidden head, the phone view and the hands don't need them |
-| Added as a **new person** with VicePeds Continued | Not tried. People standing around are never moved |
+| The same, with eye bones and their lines in the settings file | Moving eyes and blinking too |
+| The same, with [face bones](docs/MODELS.md#facial-expressions-bones-for-brows-cheeks-and-mouth) and their lines in the settings file | Facial expressions too. Experimental; for other characters not tried in the game yet |
+| Without those joints | No movement. The hidden head, the phone view and the hands don't need them |
+| Other people standing around | They are never moved |
 
 Without a settings file the plugin uses the ear, hair and eye numbers of the two characters it was tested with, and their spot for a hidden
 tail.
@@ -138,9 +136,9 @@ tail.
 
 ## Install
 
-1. Get your character into the game first, in Jason's or Lucia's place, with VicePeds Continued or the [VicePeds Continued Importer](https://github.com/Everest3111/VicePeds-Continued/blob/main/docs/IMPORTER.md), and check that it shows up.
+1. Get your character into the game first, with VicePeds Continued or the [VicePeds Continued Importer](https://github.com/Everest3111/VicePeds-Continued/blob/main/docs/IMPORTER.md), and check that it shows up.
 2. **Close the game.**
-3. Download `ViceDynamics-0.15.0-rc8.zip` from [Releases](https://github.com/Everest3111/ViceDynamics/releases) and unzip it, or [build](#build) `ViceDynamics.asi` yourself.
+3. Download `ViceDynamics-0.15.0.zip` from [Releases](https://github.com/Everest3111/ViceDynamics/releases) and unzip it, or [build](#build) `ViceDynamics.asi` yourself.
 4. Copy `ViceDynamics.asi` into the `mods` folder, next to `ViceHook.dll`. It is the folder VicePeds Continued is in too. **If `VicePhysics.asi` is there, delete it.**
 5. Start the game and load your save.
 
@@ -155,7 +153,7 @@ mods\
 **To check it,** open `ViceHook.log` in the same folder and look for these lines:
 
 ```
-[ViceDynamics] 0.15.0-rc8 ready: ...
+[ViceDynamics] 0.15.0 ready: ...
 [ViceDynamics] tail found: ...
 [ViceDynamics] ears and hair found: ...
 [ViceDynamics] eyes found
@@ -208,7 +206,7 @@ the street and try. They are kept for next time, every description ends with the
 | Hide Tail in Vehicles | on | In cars, planes and helicopters |
 | Hide Tail on Boats | off | On boats and jet skis |
 | Hide Tail on Bikes | off | On motorbikes and quads. Some bicycles aren't recognised yet |
-| Stay Clean | on | Dirt and blood on your avatar go away by themselves, every two seconds. The game's own Jason and Lucia get dirty as usual. One switch with **Keep my character clean** in VicePeds Continued, from 1.1.1-rc1 |
+| Stay Clean | on | Dirt and blood on your avatar go away by themselves, every two seconds. The game's own Jason and Lucia get dirty as usual. One switch with **Keep my character clean** in VicePeds Continued, from 1.1.1 |
 | First Person with the Phone | on | On foot, while you look at the phone. In a call, during a scan with the phone's camera and with gadgets the view stays as it is |
 | Fold Ears in Vehicles | on | Under a roof the ears lie back and the hair lies flat |
 | Close Eyes in a Ragdoll | off | The eyes close while you are knocked down and limp |

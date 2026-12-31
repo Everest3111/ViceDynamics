@@ -5,7 +5,7 @@ Please [open an issue](https://github.com/Everest3111/ViceDynamics/issues).
 
 | Issue | Versions | State |
 | --- | --- | --- |
-| [New parts that still need testing](#new-parts-that-still-need-testing) | 0.15.0-rc8 | Being tested |
+| [New parts that still need testing](#new-parts-that-still-need-testing) | 0.15.0 | Being tested |
 | [The game's own Jason or Lucia eats beside the mouth](#the-games-own-jason-or-lucia-eats-beside-the-mouth) | Up to 0.15.0-rc5 | Changed in 0.15.0-rc6, please report how it looks |
 | [Tail and ears swing too much on a bicycle](#tail-and-ears-swing-too-much-on-a-bicycle) | Up to 0.15.0-rc4 | Changed in 0.15.0-rc5, please report how it looks |
 | [Ears, hair or clothes get thinner or thicker](#ears-hair-or-clothes-get-thinner-or-thicker) | Up to 0.15.0-rc4 | Fixed in 0.15.0-rc5 for the bones the plugin moves |
@@ -16,12 +16,10 @@ Please [open an issue](https://github.com/Everest3111/ViceDynamics/issues).
 
 ## New parts that still need testing
 
-Seen in the game and fine: changing between the two outfits, wings on and off, wings in cars, the size of the clothes while moving, and the
-look from far away. Not seen yet, or not long enough:
+Seen in the game and fine: changing between the two outfits, wings on and off, wings in cars, the size of the clothes while moving, the
+look from far away, changing between Jason and Lucia, and the twelve-bone tail. Not seen yet, or not long enough:
 
 - **Falling or getting knocked over** as Lucia: do clothes and wings stay on the body?
-- **Changing between Jason and Lucia:** are face, tail and clothes right each time?
-- **The [twelve-bone tail](docs/MODELS.md#six-more-joints-for-a-smoother-tail)** (new): does it keep its shape, also with more body fat or muscle?
 - **Ears, mane and face** while talking
 - **Stay Clean:** do dirt and blood go away within about two seconds on your avatar, and stay on the game's own Jason and Lucia?
 - **Jason's Jacket and Lucia's Sweater** (new): no gaps at the shoulders, standing, walking, in a car and far away?
@@ -66,7 +64,8 @@ the body the game shapes:
 
 - The mouth doesn't move when your character talks, and some faces look a bit odd around the mouth.
 - Winks with one eye, sad, surprised and hurt faces, and moods in cutscenes have hardly been tested.
-- They only work on the characters this was made with.
+- They need a character with face bones. [The guide](docs/MODELS.md#facial-expressions-bones-for-brows-cheeks-and-mouth) for adding them is new, and nobody has
+  tried it in the game with another character yet.
 
 **If they bother you:** switch **Expressions** off, or turn **Strength** down.
 
@@ -93,6 +92,5 @@ because the plugin misread the direction the character faces. Please update. If 
 - **Tall ears and big heads** can stick out of a car's roof.
 - **Some hats, masks and helmets** use the same bones as the ears and hair, and get pulled along.
 - **Other gestures near the face** can set off the hand movement for eating and drinking a little.
-- **Your own character** needs preparation. So far only a test dummy has been tried besides the two
-  avatars: see
+- **Your own character** may need changes to the model. Only a few have been tried so far: see
   [Will it work with my character?](README.md#will-it-work-with-my-character)
