@@ -104,6 +104,7 @@ struct Plan {
     const uint8_t* part;          // its first part: another body put at the same address has another one, or another number of bones
     int bones, head, pelvis, under;
     int who;                      // whose settings: 0 Jason's, 1 Lucia's
+    int file;                     // a new character's own file: which of g_new, or -1
     int16_t below[kMaxUnder];     // the bones under the head
     bool tail;
     tail::Shape shape;
@@ -119,6 +120,8 @@ struct Plan {
     struct { int joints, pieces; int16_t bone[bones::kMostJoints]; bones::Piece piece[bones::kMostPieces]; } show;   // the skeleton to draw
     struct { bool there; int16_t joint[eyes::kBones], up[eyes::kBones]; tail::Q q[eyes::kBones]; eyes::Table of; } eyes;
     struct { bool there; int16_t joint[mood::kBones], up[mood::kBones]; tail::Q q[mood::kBones]; bool apart; int16_t joint2[mood::kBones], up2[mood::kBones]; tail::Q q2[mood::kBones]; } face;   // the ten bones of the expressions; older models have none. APART: the right half has ten of its own
+    struct { bool there; int n; int16_t joint[character::kFace], up[character::kFace]; tail::Q q[character::kFace]; tail::V place[character::kFace], way[character::kFace][mood::kShut]; } look;   // a face for expressions from the character's own file, parents first
+    int16_t jaw; tail::Q jawRest;   // the jaw against its parent, for the log
     int16_t focus[3];   // q: their turns at rest
     static constexpr int kMine = 160;
     struct Own { float t[3], s[3]; uint16_t tag; } own[kMaxBones];   // every bone's own place and size in the model
@@ -129,7 +132,7 @@ struct Plan {
     struct { bool there; int16_t of, bone, over; tail::Place way; float size[3]; } lamp;   // the bone the ankle tracker's light hangs on
     struct { bool there; int16_t of, bone[3], over; tail::Place way, own[2]; float size[3][3]; } chest[2];   // the breast's bone, a muscle to the game, and the two under it
     // Parts only an avatar has. The game's own Jason or Lucia, beside an avatar in the other's place, has none and is left as the game has it.
-    bool avatar() const { return tail || hair.chains || eyes.there || wear.there || piece.there; }
+    bool avatar() const { return tail || file >= 0 || hair.chains || eyes.there || look.there || wear.there || piece.there; }
     struct { bool there; int16_t chest, joint[2][3], up[2][3]; tail::Q q[2][3], rest; tail::V off; int16_t of[wardrobe::kCopies], spare[wardrobe::kCopies], over[wardrobe::kCopies]; tail::Place way[wardrobe::kCopies]; float size[wardrobe::kCopies][3], own[wardrobe::kCopies][3], wing[2][3][3]; } wear;   // wings and clothes; way: a copy against its bone at rest
 };
 // A body as the scripts saw it last.
@@ -239,6 +242,7 @@ struct Track {
     std::atomic_flag eyeBusy = ATOMIC_FLAG_INIT;    // guards the next five
     eyes::Eyes eye;
     mood::Face face;
+    double lookAt = 0;            // the last pass of a face from the own file
     const uint8_t* eyeOf = nullptr;
     double eyeAt = 0, eyeTurned = 0;
     float lying = 0;              // how long it has been lying still, seconds
@@ -251,6 +255,13 @@ struct Track {
     uint32_t eyeCount = 0;
     // Expressions: the script says which, the pose thread goes there.
     std::atomic<int> mood{0};
+    std::atomic<float> moodHow{1};      // a mood that lasts settles down to a hint of itself
+    double moodSince = 0;
+    std::atomic<float> drawn[mood::kMixed]{}, jawOpen{-1};   // what the face shows, and the jaw's turn in degrees, for the log
+    float jawAt = -1;
+    double jawSince = 0, drawnTold = 0;
+    bool jawStill = false;
+    int jawTold = 0;
     int health = 0, moodTold = 0;
     double moodAt = 0, hurtTill = 0, angryTill = 0, scaredTill = 0, healthAt = 0;
     const char* angryWhy = "";
@@ -275,6 +286,10 @@ HMODULE g_self = nullptr;
 uint8_t* g_base = nullptr;
 constexpr int kTracks = 8;
 character::Own g_own[2];         // Jason's and Lucia's own files, if there are any
+constexpr int kNew = 32;
+struct NewOne { char name[64]; character::Own own; } g_new[kNew];   // the files of new characters, mods\ViceDynamics\New Characters\*.txt
+int g_news = 0;
+bool g_newHers = false;          // one of them moves with Lucia's settings
 Track g_track[kTracks];           // the first is the one played
 std::atomic<const uint8_t*> g_headOf{nullptr};   // the skeleton whose head gets g_size: only the player's
 std::atomic<float> g_size{1.0f};
@@ -363,6 +378,7 @@ tail::Tune tuneOf(int who) {
     tail::Tune t;
     t.stiff = float(v[kStiff]) / 100, t.swing = float(v[kSwing]) / 100, t.settle = float(v[kSettle]) / 100, t.idle = float(v[kIdle]) / 100;
     t.floaty = g_floaty.load(std::memory_order_relaxed) != 0;
+    t.level = who == 1 ? 0.5f : 0.f;   // the tails on her body; his is right as it is
     t.hipSway = float(v[kHips]) / 100, t.wet = float(v[kSwim]) / 100, t.loosen = float(v[kLoosen]) / 100, t.wind = float(v[kTailWind]) / 100;
     t.bend = v[kBendMost] == kSetting[kBendMost].normal ? tail::kBend : float(v[kBendMost]) / 57.29578f;
     return t;
@@ -682,6 +698,42 @@ void hairs(Track& tr, const Plan& plan, Entry* local, Entry* object, const SlotO
     tr.hairMs += cost, tr.hairMost = std::fmax(tr.hairMost, cost), tr.hairBent = std::fmax(tr.hairBent, bent), ++tr.hairPasses;
 }
 
+// A face from the character's own file: any number of bones that slide on the head, each with a way for every shape it takes part in.
+template <class SlotOf>
+void ownFace(Track& tr, const Plan& plan, Entry* local, Entry* object, const SlotOf& slotOf) {
+    using namespace tail;
+    const int head = slotOf(plan.head);
+    int k[character::kFace], up[character::kFace];
+    if (head < 0) return;
+    for (int i = 0; i < plan.look.n; ++i) if ((k[i] = slotOf(plan.look.joint[i])) < 0 || (up[i] = slotOf(plan.look.up[i])) < 0) return;
+    if (tr.eyeBusy.test_and_set(std::memory_order_acquire)) return;
+    struct Free { std::atomic_flag& f; ~Free() { f.clear(std::memory_order_release); } } freeIt{tr.eyeBusy};
+    const double now = nowMs();
+    const float dt = tr.lookAt > 0 ? float((now - tr.lookAt) / 1000) : 0.f;
+    tr.lookAt = now;
+    const auto set = [&](int what) { return float(std::max(kFaceSetting[what].low, std::min(kFaceSetting[what].high, g_faceSet[plan.who][what].load(std::memory_order_relaxed)))) / 100; };
+    tr.face.step(dt, tr.mood.load(std::memory_order_relaxed), g_faceOn.load(std::memory_order_relaxed) ? set(kStrength) * tr.moodHow.load(std::memory_order_relaxed) : 0.f, set(kChange));
+    const Q turn = norm(mul(norm(qOf(object[head])), conj(plan.skull)));
+    V at[character::kFace];
+    for (int i = 0; i < plan.look.n; ++i) {
+        at[i] = plan.look.place[i];
+        for (int s = 0; s < mood::kShut; ++s) at[i] = at[i] + plan.look.way[i][s] * tr.face.now[s];
+        if (!ok(at[i])) return tr.face = mood::Face{}, void();
+    }
+    for (int i = 0; i < plan.look.n; ++i) setBone(local[k[i]], object[k[i]], object[up[i]], norm(mul(turn, plan.look.q[i])), vOf(object[head]) + rot(turn, at[i]));
+}
+
+// What is drawn of a face, kept for the log.
+template <class SlotOf>
+void noteFace(Track& tr, const Plan& plan, const Entry* local, const SlotOf& slotOf) {
+    if (plan.face.there || plan.look.there) for (int i = 0; i < mood::kMixed; ++i) tr.drawn[i].store(tr.face.now[i], std::memory_order_relaxed);
+    const int k = plan.jaw >= 0 ? slotOf(plan.jaw) : -1;
+    if (k < 0) return;
+    const tail::Q a = tail::norm(qOf(local[k])), b = plan.jawRest;
+    const float same = std::fmin(1.f, std::fabs(a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w));
+    tr.jawOpen.store(2 * std::acos(same) * 57.29578f, std::memory_order_relaxed);
+}
+
 // The eyes: three bones that slide on the head for the lids, two that turn for the eyeballs. Written in every pass, also with everything at 0: the game may move these bones itself.
 template <class SlotOf>
 void lookAbout(Track& tr, const Plan& plan, Entry* local, Entry* object, const SlotOf& slotOf) {
@@ -747,9 +799,9 @@ void lookAbout(Track& tr, const Plan& plan, Entry* local, Entry* object, const S
     if (plan.face.there) {   // the mood's half-shut lids hang down as sleepy ones do; the blinks go on from there
         const auto set = [&](int what) { return float(std::max(kFaceSetting[what].low, std::min(kFaceSetting[what].high, g_faceSet[plan.who][what].load(std::memory_order_relaxed)))) / 100; };
         const bool asleep = in.shut || in.hold == eyes::kShut;
-        tr.face.step(in.dt, asleep && !body.limp ? 0 : tr.mood.load(std::memory_order_relaxed), g_faceOn.load(std::memory_order_relaxed) ? set(kStrength) : 0.f, set(kChange));
+        tr.face.step(in.dt, asleep && !body.limp ? 0 : tr.mood.load(std::memory_order_relaxed), g_faceOn.load(std::memory_order_relaxed) ? set(kStrength) * tr.moodHow.load(std::memory_order_relaxed) : 0.f, set(kChange));
         in.mood = tr.face.now[mood::kShut];
-    }
+    } else if (plan.look.there) in.mood = tr.face.now[mood::kShut];   // ownFace() has taken the step
     if (const float lid = tr.lidShut.load(std::memory_order_relaxed); lid >= 0) in.ruled = true, in.lid[0] = lid, in.lid[1] = std::fmax(0.f, tr.lidShutR.load(std::memory_order_relaxed));
     in.apart = plan.face.there && plan.face.apart;
     tr.eye.step(t, in, off, ball);
@@ -1080,6 +1132,7 @@ void work(Track& tr, const Plan& plan, uint8_t* skel) {
     if ((plan.chest[0].there || plan.chest[1].there) && plan.avatar()) holdChest(tr, plan, local, object, slotOf);   // first: tail bones hang under these
     if (plan.tail) swing(tr, plan, local, object, slotOf);
     if (plan.hair.chains) hairs(tr, plan, local, object, slotOf);
+    if (plan.look.there) ownFace(tr, plan, local, object, slotOf);
     if (plan.eyes.there) {
         const bool log = g_log.load(std::memory_order_relaxed) != 0;
         const double t0 = log ? nowMs() : 0;
@@ -1090,6 +1143,7 @@ void work(Track& tr, const Plan& plan, uint8_t* skel) {
             tr.eyeMs += eyeMs, tr.eyeMost = std::fmax(tr.eyeMost, eyeMs), ++tr.eyeCount;
         }
     }
+    if (g_log.load(std::memory_order_relaxed) && plan.avatar()) noteFace(tr, plan, local, slotOf);
     const float size = g_size.load(std::memory_order_relaxed);
     // in first person the camera sits in the head and there is no mouth to see: the hand stays where the game has it
     if (g_phoneOut.load(std::memory_order_relaxed) && g_headOf.load(std::memory_order_relaxed) == skel) phoneHands(tr, plan, object, slotOf);
@@ -1162,8 +1216,8 @@ void meetAway(const uint8_t* skel) {
     if (nowMs() < g_awayNext.load(std::memory_order_relaxed) || g_planBusy.test_and_set(std::memory_order_acquire)) return;
     static Plan one, other;   // under g_planBusy
     static int at = 0;
-    const auto found = [](const Plan& a) { return a.hair.chains + 2 * a.eyes.there + 2 * a.face.there + 2 * a.wear.there + 2 * a.piece.there; };
-    if (makePlan(skel, one, 0) && one.avatar()) {
+    const auto found = [](const Plan& a) { return 100 * (a.file >= 0) + a.hair.chains + 2 * a.eyes.there + 2 * a.face.there + 2 * a.look.there + 2 * a.wear.there + 2 * a.piece.there; };
+    if (makePlan(skel, one, 0) && (one.avatar() || (g_newHers && makePlan(skel, other, 1) && other.file >= 0))) {
         const Plan& fits = makePlan(skel, other, 1) && found(other) > found(one) ? other : one;   // as with other characters: the settings that find more
         int slot = -1;
         for (int i = 0; i < kAway && slot < 0; ++i) if (!g_away[i].plan.load()) slot = i;
@@ -1401,8 +1455,23 @@ bool makePlan(const uint8_t* skel, Plan& p, int who) {
             a.below[a.count] = int16_t(i), a.with[a.count++] = uint8_t(with[i]);
         }
     }
-    // The character's own file first; the built-in numbers for bones it didn't place.
-    const character::Own& own = g_own[who];
+    // The character's own file first; the built-in numbers for bones it didn't place. A new character's file counts only for the body
+    // whose bones all stand where it says: nothing else tells the game's bodies apart here.
+    p.file = -1;
+    auto stands = [&](int tag, const Place& from, const V& place) {
+        const int b = find(tag);
+        return b >= 0 && g_parents[b] >= 0 && len(rest(b).t - from.t - place) < 0.01f;
+    };
+    for (int k = 0; k < g_news && p.file < 0; ++k) {
+        const character::Own& o = g_new[k].own;
+        bool fits = o.who == who;
+        if (fits && o.tail) fits = stands(kTailTag[0], rest(p.pelvis), o.first) && stands(kTailTag[N - 1], rest(p.pelvis), o.last);
+        for (int i = 0; fits && i < o.parts; ++i) for (int c = 0; fits && c < o.part[i].n; ++c) fits = stands(o.part[i].tag[c], skull, o.part[i].place[c]);
+        for (int i = 0; fits && o.eyes && i < eyes::kBones; ++i) if (o.eye.tag[i]) fits = stands(o.eye.tag[i], skull, o.eye.place[i]);
+        for (int i = 0; fits && i < o.faces; ++i) fits = stands(o.face[i].tag, skull, o.face[i].place);
+        if (fits) p.file = k;
+    }
+    const character::Own& own = p.file >= 0 ? g_new[p.file].own : g_own[who];
     for (int k = 0; k < own.parts + (who ? 2 : 1) * hair::kChains && p.hair.chains < hair::kChains; ++k) {
         const hair::Table& t = k < own.parts ? own.part[k] : k < own.parts + hair::kChains ? hair::kTable[who][k - own.parts] : hair::kSecond[k - own.parts - hair::kChains];   // Lucia has two models of her own
         if (!hairOn() || !t.n) continue;
@@ -1534,7 +1603,26 @@ bool makePlan(const uint8_t* skel, Plan& p, int who) {
     }
     p.eyes.there = eyesFit && eyeBones > 0;
     // The expressions' bones: all ten at their one place, or this is a model from before.
-    p.face.there = p.eyes.there && !own.eyes;
+    // From the character's own file: every bone of its lines where the model has it and nothing else moves it, or none.
+    p.look.there = own.faces > 0, p.look.n = 0;
+    for (int b = 0; b < p.bones && p.look.there; ++b) {   // in the skeleton's order: a bone's parent has the lower number
+        for (int i = 0; i < own.faces; ++i) {
+            if (find(own.face[i].tag) != b) continue;
+            const Place at = rest(b);
+            bool fits = g_parents[b] >= 0 && len(at.t - skull.t - own.face[i].place) < 0.01f;
+            for (int e = 0; e < eyes::kBones && p.eyes.there; ++e) fits &= p.eyes.joint[e] != b;
+            for (int c = 0; c < p.hair.chains; ++c) for (int j = 0; j < p.hair.one[c].shape.n; ++j) fits &= p.hair.one[c].joint[j] != b;
+            if (!fits) { p.look.there = false; break; }
+            const int to = p.look.n++;
+            p.look.joint[to] = int16_t(b), p.look.up[to] = g_parents[b], p.look.q[to] = at.q, p.look.place[to] = own.face[i].place;
+            for (int s = 0; s < mood::kShut; ++s) p.look.way[to][s] = own.face[i].way[s];
+        }
+    }
+    p.look.there = p.look.there && p.look.n == own.faces;
+    p.jaw = int16_t(find(0xFEA5));   // FB_Jaw
+    if (p.jaw >= 0 && g_parents[p.jaw] >= 0) p.jawRest = norm(mul(conj(rest(g_parents[p.jaw]).q), rest(p.jaw).q));
+    else p.jaw = -1;
+    p.face.there = p.eyes.there && !own.eyes && !own.faces;
     for (int i = 0; i < mood::kBones && p.face.there; ++i) {
         const int b = find(mood::kTable[who].tag[i]);
         if (b < 0 || g_parents[b] < 0) { p.face.there = false; break; }
@@ -1564,6 +1652,7 @@ bool makePlan(const uint8_t* skel, Plan& p, int who) {
     for (int c = 0; c < p.hair.chains; ++c) for (int j = 0; j < p.hair.one[c].shape.n; ++j) add(p.hair.one[c].joint[j]);
     if (p.eyes.there) for (int i = 0; i < eyes::kBones; ++i) add(p.eyes.joint[i]);
     if (p.face.there) for (int i = 0; i < mood::kBones; ++i) { add(p.face.joint[i]); if (p.face.apart) add(p.face.joint2[i]); }
+    if (p.look.there) for (int i = 0; i < p.look.n; ++i) add(p.look.joint[i]);
     if (p.wear.there) for (int w = 0; w < 2; ++w) for (int j = 0; j < 3; ++j) add(p.wear.joint[w][j]);
     auto measure = [&] { for (int i = 0; i < p.mines; ++i) p.mineUp[i] = g_parents[p.mine[i]], sizeOf(p.mine[i], p.mineSize[i]); };
     measure();
@@ -1715,14 +1804,44 @@ void readCharacters() {
         if (!MultiByteToWideChar(CP_UTF8, 0, path, -1, wide, 600)) continue;
         const HANDLE f = CreateFileW(wide, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
         if (f == INVALID_HANDLE_VALUE) continue;
-        static char text[8193];
+        static char text[32769];
         DWORD got = 0;
         const bool good = ReadFile(f, text, sizeof text - 1, &got, nullptr) != FALSE;
         CloseHandle(f);
         text[good ? got : 0] = 0;
         g_own[who] = character::read(text);
-        say("%s's own file: %s, %d parts of ears and hair, %s%s", who ? "Lucia" : "Jason", g_own[who].tail ? "a tail" : "no tail", g_own[who].parts, g_own[who].eyes ? "eyes" : "no eyes", g_own[who].bad ? "; some lines make no sense and were left out" : "");
+        say("%s's own file: %s, %d parts of ears and hair, %s%s%s", who ? "Lucia" : "Jason", g_own[who].tail ? "a tail" : "no tail", g_own[who].parts, g_own[who].eyes ? "eyes" : "no eyes", g_own[who].faces ? ", a face" : "", g_own[who].bad ? "; some lines make no sense and were left out" : "");
     }
+    // New characters: a file each, in a folder of their own.
+    snprintf(cut, kTail, "ViceDynamics\\New Characters\\*.txt");
+    wchar_t all[600];
+    if (!MultiByteToWideChar(CP_UTF8, 0, path, -1, all, 600)) return;
+    WIN32_FIND_DATAW it;
+    const HANDLE look = FindFirstFileW(all, &it);
+    if (look == INVALID_HANDLE_VALUE) return;
+    do {
+        if (it.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+        if (g_news == kNew) { say("more than %d files of new characters: the rest is left out", kNew); break; }
+        wchar_t wide[900];
+        wcscpy_s(wide, all);
+        wchar_t* name = wcsrchr(wide, L'\\') + 1;
+        if (wcscpy_s(name, 900 - (name - wide), it.cFileName)) continue;
+        const HANDLE f = CreateFileW(wide, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+        if (f == INVALID_HANDLE_VALUE) continue;
+        static char text[32769];
+        DWORD got = 0;
+        const bool good = ReadFile(f, text, sizeof text - 1, &got, nullptr) != FALSE;
+        CloseHandle(f);
+        text[good ? got : 0] = 0;
+        NewOne& one = g_new[g_news];
+        one.own = character::read(text);
+        if (wchar_t* dot = wcsrchr(name, L'.')) *dot = 0;
+        if (!WideCharToMultiByte(CP_UTF8, 0, name, -1, one.name, sizeof one.name, nullptr, nullptr)) snprintf(one.name, sizeof one.name, "a new character");
+        const character::Own& o = one.own;
+        say("new character %s's own file: %s, %d parts of ears and hair, %s%s%s", one.name, o.tail ? "a tail" : "no tail", o.parts, o.eyes ? "eyes" : "no eyes", o.faces ? ", a face" : "", o.bad ? "; some lines make no sense" : "");
+        if (o.any()) ++g_news, g_newHers |= o.who == 1;
+    } while (FindNextFileW(look, &it));
+    FindClose(look);
 }
 
 // Which bones are drawn for this body: the game's main ones, and what the plugin moves on it.
@@ -1785,6 +1904,7 @@ void sayBones(const Plan& p, double took, const char* who) {
     if (p.hair.chains) say("ears and hair found: %d chains", p.hair.chains);
     else say("no moving ears or hair on this model");
     say(p.face.there && p.face.apart ? "eyes found, and a face for expressions, each eye with lids of its own" : p.face.there ? "eyes found, and a face for expressions" : p.eyes.there ? "eyes found" : "no moving eyes on this model");
+    if (const int faces = (p.file >= 0 ? g_new[p.file].own : g_own[p.who]).faces) say(p.look.there ? "a face for expressions found, from the character's own file: %d bones" : "the face in the character's own file doesn't fit this model (%d bones)", faces);
     if (p.wear.there) say("wings and two outfits found");
     if (p.lamp.there) say("the ankle tracker's light has its own place on the shin");
     if (p.piece.there) say("clothing that comes off found: %d bones", p.piece.n);
@@ -2057,12 +2177,12 @@ bool follow(Track& tr, const uint8_t* now, bool mayRead, const char* who) {
         return false;
     }
     // Another character: its body says whose numbers fit, the ones with which more of it is found.
-    if (tr.model != kLucia && tr.model != kJason && p.avatar()) {
+    if (tr.model != kLucia && tr.model != kJason && (p.avatar() || g_newHers)) {
         static Plan other;   // only this thread's
-        const auto found = [](const Plan& a) { return a.hair.chains + 2 * a.eyes.there + 2 * a.face.there + 2 * a.wear.there + 2 * a.piece.there; };
+        const auto found = [](const Plan& a) { return 100 * (a.file >= 0) + a.hair.chains + 2 * a.eyes.there + 2 * a.face.there + 2 * a.look.there + 2 * a.wear.there + 2 * a.piece.there; };
         if (makePlan(now, other, 1) && found(other) > found(p)) p = other;
         static int said = 0;
-        if (said < 50) ++said, say("another character: moves with %s's settings", p.who ? "Lucia" : "Jason");
+        if (said < 50 && p.avatar()) ++said, say("another character: moves with %s's settings%s%s", p.who ? "Lucia" : "Jason", p.file >= 0 ? ", its own file: " : "", p.file >= 0 ? g_new[p.file].name : "");
     }
     const double took = nowMs() - p0;
     // a change of clothes or weapon keeps the swing; another shape or a new skeleton starts it anew
@@ -2197,17 +2317,37 @@ void gameLids(Track& tr) {
     }
 }
 
+// For the log: a face that stays, and a jaw that stands open without moving.
+void tellFace(Track& tr, double t) {
+    if (!g_log.load(std::memory_order_relaxed)) return;
+    const float jaw = tr.jawOpen.load(std::memory_order_relaxed);
+    if (std::fabs(jaw - tr.jawAt) > 0.5f) {
+        if (tr.jawStill && tr.jawTold < 400) ++tr.jawTold, say("face: %s, the jaw moves again after %.0f s", whoIs(tr.model), (t - tr.jawSince) / 1000);
+        tr.jawAt = jaw, tr.jawSince = t, tr.jawStill = false;
+    } else if (!tr.jawStill && jaw > 3 && t - tr.jawSince > 3000) {
+        tr.jawStill = true;
+        if (tr.jawTold < 400) ++tr.jawTold, say("face: %s, the jaw stands open by %.0f degrees and doesn't move", whoIs(tr.model), jaw);
+    }
+    if (t < tr.drawnTold) return;
+    tr.drawnTold = t + 5000;
+    float d[mood::kMixed], most = 0;
+    for (int i = 0; i < mood::kMixed; ++i) d[i] = tr.drawn[i].load(std::memory_order_relaxed), most = std::fmax(most, d[i]);
+    if (most > 0.02f || jaw > 3) say("face: %s, drawn: brows %.2f %.2f %.2f, smile %.2f, frown %.2f, cheeks %.2f, nose %.2f, eyes %.2f %.2f, jaw %.0f", whoIs(tr.model), d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7], d[8], jaw);
+}
+
 // Which expression: the one chosen in the menu, or what goes on. Looked at ten times a second.
 void feel(Track& tr, bool limp) {
     const Plan* p = tr.plan.load();
-    if (!p || !p->face.there || !g_faceOn.load()) return;
     const double t = nowMs();
-    if (t < tr.moodAt) return;
+    if (!p || t < tr.moodAt) return;
     tr.moodAt = t + 100;
+    tellFace(tr, t);
+    if ((!p->face.there && !p->look.there) || !g_faceOn.load()) return;
     int m = g_mood[p->who].load();
+    bool picked = false;
     const char* why = "chosen in the menu";
     if (m >= 1 && m <= mood::kPicks) {
-        --m;
+        --m, picked = true;
     } else {
         const int health = ENTITY::GET_ENTITY_HEALTH(tr.ped), most = ENTITY::GET_ENTITY_MAX_HEALTH(tr.ped, FALSE);
         if (health > 0 && health < tr.health && t - tr.healthAt < 1000) tr.hurtTill = t + 2500;   // not after a gap: it may have been another scene
@@ -2227,6 +2367,8 @@ void feel(Track& tr, bool limp) {
         if (own > mood::kNeutral) m = own, why = "from the game";   // what the original's face shows; a neutral one leaves it to what goes on
         if (limp || t < tr.hurtTill) m = mood::kHurt, why = limp ? "knocked down" : "just hit";
     }
+    if (tr.mood.load() != m) tr.moodSince = t;
+    tr.moodHow.store(picked || m == mood::kAsleep ? 1.f : mood::settled(float((t - tr.moodSince) / 1000)));
     if (tr.mood.exchange(m) != m && tr.moodTold < 2000) ++tr.moodTold, say("face: %s now looks %s (%s)", whoIs(tr.model), mood::kName[m], why);
 }
 
@@ -2689,7 +2831,7 @@ void scriptMain() {
         WAIT(1000);
         t0 = nowMs();
     }
-    say("0.15.0-rc8 ready: tiny head in first person, moving tail on every Jason and Lucia (hook put in in %.1f ms)", nowMs() - t0);
+    say("0.15.0 ready: tiny head in first person, moving tail on every Jason and Lucia (hook put in in %.1f ms)", nowMs() - t0);
 
     Track& mine = g_track[0];
     int lastMode = -9, reports = 0, eyeTold = 0, gazeTold = 0;
@@ -2993,13 +3135,13 @@ void allNormal() {
 
 // The id stays the old one: Kerosene keeps the values and the on/off switch under it, and turns away a second add-on with the same id,
 // so the old file beside this one gets no page.
-KEROSENE_ADDON_MANIFEST("local.vicephysics", "ViceDynamics", "0.15.0-rc8", 1);
+KEROSENE_ADDON_MANIFEST("local.vicephysics", "ViceDynamics", "0.15.0", 1);
 extern "C" KEROSENE_EXPORT int32_t KEROSENE_CALL kerosene_addon_info(KeroseneAddonInfoV1* out) {
     if (!out) return KEROSENE_BAD_ARG;
     out->abi_major = KEROSENE_ADDON_ABI_MAJOR, out->abi_minor = 1, out->flags = 0;
     snprintf(out->id, sizeof out->id, "local.vicephysics");
     snprintf(out->name, sizeof out->name, "ViceDynamics");
-    snprintf(out->version, sizeof out->version, "0.15.0-rc8");
+    snprintf(out->version, sizeof out->version, "0.15.0");
     return KEROSENE_OK;
 }
 static const char* const kBonesOf[] = {"Yours", "Both"};

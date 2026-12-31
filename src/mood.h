@@ -36,6 +36,13 @@ constexpr float kMix[kMoods][kMixed] = {{0, 0, 0, 0, 0, 0, 0, 0, 0},
                                         {0, .4f, 0, 0, .3f, 0, 0, 0, .45f},        // tired
                                         {0, 0, 0, 0, 0, 0, 0, 0, 1}};              // asleep
 
+// How much of a mood is left after SECONDS of it: all of it for four, then over two more it settles down to about a third. A face held
+// longer looks frozen; the game's own ones keep moving a little.
+constexpr float kFull = 4, kSettle = 2, kLeft = 0.35f;
+inline float settled(float seconds) {
+    const float x = std::fmax(0.f, std::fmin(1.f, (seconds - kFull) / kSettle));
+    return 1 - (1 - kLeft) * x * x * (3 - 2 * x);
+}
 struct Face {
     float now[kMixed]{};
     // Goes from one mood to the next in about a third of a second.

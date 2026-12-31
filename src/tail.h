@@ -91,6 +91,7 @@ struct Tune {
     float loosen = 1;                // how loose a quick turn makes it
     float wind = 1;                  // how much of the ride's wind it feels
     bool floaty = false;             // the other way to move, below
+    float level = 0;                 // how much each piece keeps to its own slope at rest, up and down, instead of taking on the whole turn of the pieces before it
 };
 
 // The floaty way: every joint gives way in every direction, and the air holds the tail back wherever the body goes. So it lifts and streams
@@ -137,7 +138,8 @@ struct Chain {
         // springs quicker instead, and Turn Looseness is how much the air holds it back.
         const float quick = airy && !in.car ? 1 + (tune.settle / 1.2f - 1) * (1 - soak) : 1.f, drag = kFloatTail.damp * 1.2f / tune.settle * (0.4f + 0.6f * tune.loosen);
         const float bendAll = tune.bend, sideShare = airy ? 1.5f / tune.swing : kSide / tune.swing, wetShare = kWet / std::sqrt(tune.wet);   // much slacker and the sweeping no longer gets through to the tip
-        const float swayBy = tune.idle * (1 - soak) + tune.wet * soak;
+        // The loose springs swing along with the slow swaying: at 150 % Side Swing the shark's end stood 65 degrees to the side of a body at rest
+        const float swayBy = tune.idle * (airy || in.car ? 1.f : 0.7f / std::fmax(0.7f, tune.swing)) * (1 - soak) + tune.wet * soak;
         V goal[N + 1];
         const Q real = in.hips.q;
         // Swimming: the tail lies in the line of the legs, away from the head. Standing it already points straight back, so when the body
@@ -270,7 +272,9 @@ struct Chain {
                     const V r = restPiece(s, i);
                     // its own swaying: each joint bends a little later than the one before, never quite the same twice
                     const float bend = kSway * swayBy * sway * (0.75f + 0.25f * std::sin(drift)) * std::sin(phase - 0.75f * float(i));
-                    const V angle = rot(Q{0, 0, std::sin(bend / 2), std::cos(bend / 2)}, rot(frame, r));
+                    V angle = rot(Q{0, 0, std::sin(bend / 2), std::cos(bend / 2)}, rot(frame, r));
+                    // the shark's tail curves up at its end: with its front lifted, the fluke stood up in the air
+                    if (tune.level > 0 && !in.limp && !in.car) angle.z += (rot(dir, r).z - angle.z) * tune.level * (1 - soak);
                     const V straight = p[0] + (goal[i] - goal[0]) - p[i - 1];
                     const float up0 = in.limp ? kHoldLimp : airy && !in.car ? kFloatHold : kHold * light_, side0 = airy && !in.car ? kFloatHold : in.limp || !in.car ? kSideHold : kHold * light_;
                     const float up = up0 + (kHoldWet - up0) * soak, side = side0 + (kHoldWet - side0) * soak;

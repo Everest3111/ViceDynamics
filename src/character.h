@@ -6,14 +6,21 @@
 //   lids  down|up  tag  x y z  x y z                            a bone of the lids, and how far it goes to shut them
 //   lids  along  tag  x y z  x y z  x y z  x y z  x y z         the lids going along with a wide look to the left, right, up and down
 // Any of the eyes' five lines may be missing.
+//   face  shape  tag  x y z  x y z                              a bone of the face, and how far it goes for that shape at its strongest;
+//                                                               a bone may have a line for each shape, with the same place in all
+//   who   jason|lucia                                         only for a new character's file: whose settings in the menu it moves with
 // Lengths in metres: x to the character's left, y backwards, z up. Tags are hexadecimal.
 #pragma once
 #include "eyes.h"
 #include "hairshape.h"
+#include "mood.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 namespace character {
+constexpr int kFace = 24;     // the most bones a face may have
+constexpr const char* kShapeName[mood::kShut] = {"browdown", "browinner", "browouter", "smile", "frown", "cheeks", "nose", "wide"};
+struct FaceBone { int tag; tail::V place, way[mood::kShut]; bool has[mood::kShut]; };
 struct Own {
     hair::Table part[8]{};
     int parts = 0;
@@ -22,7 +29,11 @@ struct Own {
     float ahead = 0, up = 0;
     bool eyes = false;
     eyes::Table eye{};
+    FaceBone face[kFace]{};
+    int faces = 0;
+    int who = 0;              // whose settings a new character moves with: 0 Jason's, 1 Lucia's
     int bad = 0;              // lines that made no sense
+    bool any() const { return tail || parts || eyes || faces; }
 };
 // TEXT is cut into words. Everything outside sensible limits is refused: the numbers go into the game's skeleton.
 inline Own read(char* text) {
@@ -42,7 +53,10 @@ inline Own read(char* text) {
             return end != w && !*end && v >= -most && v <= most;
         };
         auto place = [&](tail::V& v, float most) { return number(v.x, most) && number(v.y, most) && number(v.z, most); };
-        if (!strcmp(word, "tail")) {
+        if (!strcmp(word, "who")) {
+            const char* w = strtok_s(nullptr, " \t", &rest);
+            out.who = w && !strcmp(w, "lucia");
+        } else if (!strcmp(word, "tail")) {
             tail::V a, b;
             float ahead, up;
             if (place(a, 0.6f) && place(b, 4) && number(ahead, 0.6f) && number(up, 0.6f)) out.tail = true, out.first = a, out.last = b, out.ahead = ahead, out.up = up;
@@ -89,6 +103,21 @@ inline Own read(char* text) {
             if (at == 0) out.eye.down = way[0];
             if (at == 1) out.eye.up = way[0];
             if (at == 2) out.eye.left = way[0], out.eye.right = way[1], out.eye.upward = way[2], out.eye.downward = way[3];
+        } else if (!strcmp(word, "face")) {
+            const char* which = strtok_s(nullptr, " \t", &rest);
+            int shape = -1;
+            for (int i = 0; which && i < mood::kShut; ++i) if (!strcmp(which, kShapeName[i])) shape = i;
+            const char* w = strtok_s(nullptr, " \t", &rest);
+            char* end = nullptr;
+            const long v = w ? strtol(w, &end, 16) : 0;
+            tail::V where{}, way{};
+            bool good = shape >= 0 && w && end != w && !*end && v > 0 && v < 0x10000 && place(where, 1) && place(way, 0.2f);
+            int at = 0;
+            while (at < out.faces && out.face[at].tag != int(v)) ++at;
+            good = good && at < kFace && (at == out.faces || (!out.face[at].has[shape] && tail::len(out.face[at].place - where) < 0.001f));
+            if (!good) { ++out.bad; continue; }
+            if (at == out.faces) out.face[out.faces++].tag = int(v), out.face[at].place = where;
+            out.face[at].way[shape] = way, out.face[at].has[shape] = true;
         }
     }
     return out;
