@@ -153,7 +153,7 @@ face frown     CDE7  -0.03 -0.14 0.02  0 0 -0.009
    | `the face in the character's own file doesn't fit this model` | A bone is missing, used twice, or more than 1 cm from the place in the file |
    | `some lines make no sense and were left out` | A typing mistake in a line |
 
-2. In the menu, open **Jason's Face** or **Lucia's Face** and go through the moods under **Mood**. A mood you pick stays until you set it
+2. In the menu, open **Jason's Dynamics** or **Lucia's Dynamics**, then the face page, and go through the moods under **Mood**. A mood you pick stays until you set it
    back to **Automatic**.
 3. Too strong or too weak? Turn **Strength**, or change the numbers in the file and restart the game.
 
@@ -164,7 +164,7 @@ face frown     CDE7  -0.03 -0.14 0.02  0 0 -0.009
 | The skin tears or gets a hard edge | Let the weights fade out more softly |
 | A part moves the wrong way | Swap the sign of that number: x is the character's left, y backwards, z up |
 | The face never changes | Check that **Expressions** is on and what the log says |
-| The mouth doesn't move with the words | That isn't there yet, on any character |
+| The lips don't form the words | That isn't there yet, on any character. When somebody talks, the game moves the jaw |
 
 ## The settings file
 
@@ -174,8 +174,8 @@ A plain text file with your character's numbers, so you don't have to change the
 character in Jason's place, `mods\ViceDynamics\lucia.txt` for the one in Lucia's. It is read once, when the game starts.
 
 A new character, one you pick under **Custom Characters**, gets a file of its own in `mods\ViceDynamics\New Characters`, for example
-`My Character.txt`. The name is up to you. The plugin uses the file whose places all fit the character's bones. The line `who lucia` lets it
-move with the menu settings of Lucia's page, without it Jason's count. New in 0.15.0.
+`My Character.txt`. The name is up to you. The plugin uses the file whose places all fit the character's bones. It moves with
+the menu settings under **Custom Characters' Dynamics**. Write `who lucia` for a body like Lucia's; without it, it counts as one like Jason's.
 
 ```
 # the numbers are only an example
@@ -204,6 +204,6 @@ face smile CDE7  -0.03 -0.14 0.02  -0.004 0.002 0.012
 - All lengths are in metres: x to the character's left, y backwards, z up. They have to fit the model to within 1 cm.
 - One `part` line for each ear and each piece of hair, eight at most. Leave out any `eye`, `lids` or `face` line you have no bone for. A line starting with `#` is a note.
 - `ViceHook.log` says what was read: `Jason's own file: a tail, 3 parts of ears and hair, eyes, a face`.
-  For a new character it also says when the file fits: `another character: moves with Jason's settings, its own file: My Character`.
+  For a new character it also says when the file fits: `another character: moves with the custom characters' settings, on a body like Jason's, its own file: My Character`.
 
 "Left" is the character's own left. Tags are the bones' numbers in hexadecimal.

@@ -104,9 +104,11 @@ struct Plan {
     const uint8_t* part;          // its first part: another body put at the same address has another one, or another number of bones
     int bones, head, pelvis, under;
     int who;                      // whose settings: 0 Jason's, 1 Lucia's
+    int set;                      // which pages of the menu: 0 Jason's, 1 Lucia's, 2 the custom characters'
     int file;                     // a new character's own file: which of g_new, or -1
     int16_t below[kMaxUnder];     // the bones under the head
     bool tail;
+    bool stream;                  // a tail from the character's own file: it moves the way people know from social VR (tail.h, kPull)
     tail::Shape shape;
     tail::Q upright;              // the hips' turn at rest
     tail::V inside;               // the point the hidden tail shrinks to, against the hips
@@ -330,9 +332,10 @@ const Setting kSetting[kSettings] = {
     {"Hair Bounce", "How much it bobs with every step. 0: hardly at all.", "%d%%", 0, 200, 10, 50},
 };
 constexpr int kLuciaBounce = 30;   // her hair is short and light and bobbed too much in a walk
+constexpr int kOwners = 3, kCustom = 2;   // Jason, Lucia, and every custom character
 int normalOf(int who, int what) { return who == 1 && what == kBounce ? kLuciaBounce : kSetting[what].normal; }
-const char* const kPage[4] = {"Jason's Tail", "Lucia's Tail", "Jason's Ears and Mane", "Lucia's Ears and Hair"};
-std::atomic<int> g_set[2][kSettings] = {{100, 150, 120, 100, 25, 60, 100, 100, 100, 100, 150, 100, 100, 100, 100, 0, 100, 100, 100, 100, 100, 100, 50}, {100, 150, 120, 100, 25, 60, 100, 100, 100, 100, 150, 100, 100, 100, 100, 0, 100, 100, 100, 100, 100, 100, kLuciaBounce}};
+const char* const kPage[2][kOwners] = {{"Jason's Tail", "Lucia's Tail", "Custom Characters' Tail"}, {"Jason's Ears and Mane", "Lucia's Ears and Hair", "Custom Characters' Ears, Hair and Mane"}};
+std::atomic<int> g_set[kOwners][kSettings] = {{100, 150, 120, 100, 25, 60, 100, 100, 100, 100, 150, 100, 100, 100, 100, 0, 100, 100, 100, 100, 100, 100, 50}, {100, 150, 120, 100, 25, 60, 100, 100, 100, 100, 150, 100, 100, 100, 100, 0, 100, 100, 100, 100, 100, 100, kLuciaBounce}, {100, 150, 120, 100, 25, 60, 100, 100, 100, 100, 150, 100, 100, 100, 100, 0, 100, 100, 100, 100, 100, 100, 50}};
 std::atomic<int> g_floaty{0};     // the looser way to move
 std::atomic<int> g_tailOn{1}, g_hideHead{1}, g_hideTail{1}, g_foldEars{1}, g_phoneView{1}, g_hideBoat{0}, g_hideBike{0}, g_clean{1}, g_wings{1}, g_wingMove{100}, g_clothes{0};
 std::atomic<int> g_piece[2] = {1, 1};   // Jason's jacket, Lucia's sweater: worn
@@ -352,9 +355,9 @@ const Setting kEyeSetting[kEyeSettings] = {
     {"Eyelids Follow", "How much the eyelids go along with the pupils. 0: they stay.", "%d%%", 0, 150, 10, 60},
     {"Sleepy Eyes", "How far the eyelids hang down. 0: wide open.", "%d%%", 0, 80, 5, 0},
 };
-const char* const kEyePage[2] = {"Jason's Eyes", "Lucia's Eyes"};
-std::atomic<int> g_eye[2][kEyeSettings] = {{100, 100, 18, 12, 100, 100, 100, 60, 0}, {100, 100, 18, 12, 100, 100, 100, 60, 0}};
-std::atomic<int> g_eyeHold[2] = {0, 0};   // eyes::Hold, to try the limits out; never kept
+const char* const kEyePage[kOwners] = {"Jason's Eyes", "Lucia's Eyes", "Custom Characters' Eyes"};
+std::atomic<int> g_eye[kOwners][kEyeSettings] = {{100, 100, 18, 12, 100, 100, 100, 60, 0}, {100, 100, 18, 12, 100, 100, 100, 60, 0}, {100, 100, 18, 12, 100, 100, 100, 60, 0}};
+std::atomic<int> g_eyeHold[kOwners] = {0, 0, 0};   // eyes::Hold, to try the limits out; never kept
 const char* const kEyeHold[] = {"Off", "Left", "Right", "Up", "Down", "Closed"};
 // Expressions, a page for each.
 enum { kStrength, kChange, kFaceSettings };
@@ -362,19 +365,19 @@ const Setting kFaceSetting[kFaceSettings] = {
     {"Strength", "How strong the expressions are. 0: none.", "%d%%", 0, 130, 5, 100},
     {"Change Speed", "How fast the face goes from one expression to the next.", "%d%%", 20, 300, 10, 100},
 };
-const char* const kFacePage[2] = {"Jason's Face", "Lucia's Face"};
+const char* const kFacePage[kOwners] = {"Jason's Face", "Lucia's Face", "Custom Characters' Face"};
 constexpr const char* kClothes[wardrobe::kOutfits] = {"Christmas", "Goth Set"};
 const char* const kMoodRow[] = {"Automatic", "Neutral", "Happy", "Smug", "Angry", "Sad", "Surprised", "Hurt"};
 static_assert(sizeof kMoodRow / sizeof *kMoodRow == mood::kPicks + 1);
-std::atomic<int> g_faceOn{1}, g_mood[2] = {0, 0}, g_faceSet[2][kFaceSettings] = {{100, 100}, {100, 100}};
+std::atomic<int> g_faceOn{1}, g_mood[kOwners] = {0, 0, 0}, g_faceSet[kOwners][kFaceSettings] = {{100, 100}, {100, 100}, {100, 100}};
 std::atomic<int> g_lidFollow{1};  // blinks when the game's own face blinks
 std::atomic<int> g_eyeFollow{1};  // looks where the game's own animations look
 std::atomic<int> g_eyeShut{0}, g_eyeShutLying{0};   // closed when knocked down; when lying still
 std::atomic<int> g_bones{0}, g_bonesOf{0}, g_bonesHow{0}, g_bonesFingers{1}, g_bonesLate{1};   // the skeleton drawn over the picture: on, whose (0 yours, 1 both), how (0 bars, 1 lines), fingers too
 
-tail::Tune tuneOf(int who) {
+tail::Tune tuneOf(int who, int set) {   // WHO: whose body, SET: whose pages
     int v[kSettings];
-    for (int i = 0; i < kSettings; ++i) v[i] = std::max(kSetting[i].low, std::min(kSetting[i].high, g_set[who][i].load(std::memory_order_relaxed)));
+    for (int i = 0; i < kSettings; ++i) v[i] = std::max(kSetting[i].low, std::min(kSetting[i].high, g_set[set][i].load(std::memory_order_relaxed)));
     tail::Tune t;
     t.stiff = float(v[kStiff]) / 100, t.swing = float(v[kSwing]) / 100, t.settle = float(v[kSettle]) / 100, t.idle = float(v[kIdle]) / 100;
     t.floaty = g_floaty.load(std::memory_order_relaxed) != 0;
@@ -536,7 +539,8 @@ void swing(Track& tr, const Plan& plan, Entry* local, Entry* object, const SlotO
     const bool limp = body.limp && last.good, still = !g_tailOn.load(std::memory_order_relaxed);
     const Entry& hold = limp ? last.hips : object[hips];
     Input in{};
-    in.tune = tuneOf(plan.who);
+    in.tune = tuneOf(plan.who, plan.set);
+    in.tune.world = plan.stream;
     if (plan.wear.there) in.tune.stiff *= 2.6f;   // the winged model's short tail only sways (user, 2026-12-26)
     in.hips = {norm(qOf(hold)), vOf(hold)};
     in.limp = limp, in.car = body.car, in.open = body.car && !body.indoors, in.water = body.water, in.pace = len(body.speed);
@@ -671,9 +675,10 @@ void hairs(Track& tr, const Plan& plan, Entry* local, Entry* object, const SlotO
         for (int j = 0; j < one.shape.n; ++j) all &= (k[j] = slotOf(one.joint[j])) >= 0 && (up[j] = slotOf(one.up[j])) >= 0;
         if (!all) continue;
         const bool ear = one.shape.kind == hair::kEar;
-        auto part = [&](int what) { return float(std::max(kSetting[what].low, std::min(kSetting[what].high, g_set[plan.who][what].load(std::memory_order_relaxed)))) / 100; };
+        auto part = [&](int what) { return float(std::max(kSetting[what].low, std::min(kSetting[what].high, g_set[plan.set][what].load(std::memory_order_relaxed)))) / 100; };
         in.loose = part(ear ? kEars : one.shape.kind == hair::kLock ? kFront : kHair), in.settle = part(ear ? kEarStop : kHairStop);
         in.bend = part(ear ? kEarBend : kHairBend), in.wind = part(ear ? kEarWind : kWind), in.bounce = part(ear ? kEarBounce : kBounce), in.stiff = part(ear ? kEarStiff : kHairStiff);
+        if (plan.set == kCustom && plan.who == 1 && !ear) in.bounce *= float(kLuciaBounce) / float(kSetting[kBounce].normal);   // short hair like hers bobs less
         // On a bicycle, a motorbike or a boat the rocking of the ride would keep the firm ears swinging: they lie in the wind, but hardly feel it.
         in.flutter = 1, in.floaty = g_floaty.load(std::memory_order_relaxed) != 0 && !body.car;
         if (in.floaty) in.bounce *= 0.5f;
@@ -711,7 +716,7 @@ void ownFace(Track& tr, const Plan& plan, Entry* local, Entry* object, const Slo
     const double now = nowMs();
     const float dt = tr.lookAt > 0 ? float((now - tr.lookAt) / 1000) : 0.f;
     tr.lookAt = now;
-    const auto set = [&](int what) { return float(std::max(kFaceSetting[what].low, std::min(kFaceSetting[what].high, g_faceSet[plan.who][what].load(std::memory_order_relaxed)))) / 100; };
+    const auto set = [&](int what) { return float(std::max(kFaceSetting[what].low, std::min(kFaceSetting[what].high, g_faceSet[plan.set][what].load(std::memory_order_relaxed)))) / 100; };
     tr.face.step(dt, tr.mood.load(std::memory_order_relaxed), g_faceOn.load(std::memory_order_relaxed) ? set(kStrength) * tr.moodHow.load(std::memory_order_relaxed) : 0.f, set(kChange));
     const Q turn = norm(mul(norm(qOf(object[head])), conj(plan.skull)));
     V at[character::kFace];
@@ -759,9 +764,9 @@ void lookAbout(Track& tr, const Plan& plan, Entry* local, Entry* object, const S
     const bool flat = rot(turn, V{0, 0, 1}).z < 0.25f && !body.limp && !body.car && !body.water && !body.handsBusy && len(body.speed) < 0.2f;
     tr.lying = flat ? std::fmin(60.f, tr.lying + std::fmin(in.dt, 0.25f)) : 0.f;
     in.shut = body.limp ? g_eyeShut.load(std::memory_order_relaxed) != 0 : g_eyeShutLying.load(std::memory_order_relaxed) && tr.lying > 4;
-    auto part = [&](int what) { return float(std::max(kEyeSetting[what].low, std::min(kEyeSetting[what].high, g_eye[plan.who][what].load(std::memory_order_relaxed)))) / 100; };
+    auto part = [&](int what) { return float(std::max(kEyeSetting[what].low, std::min(kEyeSetting[what].high, g_eye[plan.set][what].load(std::memory_order_relaxed)))) / 100; };
     in.blinks = part(kBlinks), in.quick = part(kBlinkSpeed), in.side = part(kLookSide) * 100 / 57.29578f, in.high = part(kLookHigh) * 100 / 57.29578f, in.speed = part(kLookSpeed), in.often = part(kLookOften);
-    in.turns = part(kLookTurn), in.along = part(kLidsAlong), in.droop = part(kDroop), in.hold = g_eyeHold[plan.who].load(std::memory_order_relaxed);
+    in.turns = part(kLookTurn), in.along = part(kLidsAlong), in.droop = part(kDroop), in.hold = g_eyeHold[plan.set].load(std::memory_order_relaxed);
     // What the game's own look bones say. The target is followed; gone for a moment only, the eyes wait for it.
     Track::Gaze see{};
     const V ahead = rot(turn, V{0, -1, 0});
@@ -797,7 +802,7 @@ void lookAbout(Track& tr, const Plan& plan, Entry* local, Entry* object, const S
     V off[3];
     Q ball;
     if (plan.face.there) {   // the mood's half-shut lids hang down as sleepy ones do; the blinks go on from there
-        const auto set = [&](int what) { return float(std::max(kFaceSetting[what].low, std::min(kFaceSetting[what].high, g_faceSet[plan.who][what].load(std::memory_order_relaxed)))) / 100; };
+        const auto set = [&](int what) { return float(std::max(kFaceSetting[what].low, std::min(kFaceSetting[what].high, g_faceSet[plan.set][what].load(std::memory_order_relaxed)))) / 100; };
         const bool asleep = in.shut || in.hold == eyes::kShut;
         tr.face.step(in.dt, asleep && !body.limp ? 0 : tr.mood.load(std::memory_order_relaxed), g_faceOn.load(std::memory_order_relaxed) ? set(kStrength) * tr.moodHow.load(std::memory_order_relaxed) : 0.f, set(kChange));
         in.mood = tr.face.now[mood::kShut];
@@ -1365,7 +1370,7 @@ int16_t g_parents[kMaxBones];
 // The skeleton's bones as the pose threads need them; false when anything about it looks wrong. Every table is read in one go.
 bool makePlan(const uint8_t* skel, Plan& p, int who) {
     memset(&p, 0, sizeof p);
-    p.who = who;
+    p.who = p.set = who;
     uint8_t state[0x1E0];
     if (!copyFrom(state, skel, sizeof state)) return false;
     auto num = [&](int at) { int v; memcpy(&v, state + at, 4); return v; };
@@ -1469,7 +1474,7 @@ bool makePlan(const uint8_t* skel, Plan& p, int who) {
         for (int i = 0; fits && i < o.parts; ++i) for (int c = 0; fits && c < o.part[i].n; ++c) fits = stands(o.part[i].tag[c], skull, o.part[i].place[c]);
         for (int i = 0; fits && o.eyes && i < eyes::kBones; ++i) if (o.eye.tag[i]) fits = stands(o.eye.tag[i], skull, o.eye.place[i]);
         for (int i = 0; fits && i < o.faces; ++i) fits = stands(o.face[i].tag, skull, o.face[i].place);
-        if (fits) p.file = k;
+        if (fits) p.file = k, p.set = kCustom;
     }
     const character::Own& own = p.file >= 0 ? g_new[p.file].own : g_own[who];
     for (int k = 0; k < own.parts + (who ? 2 : 1) * hair::kChains && p.hair.chains < hair::kChains; ++k) {
@@ -1688,6 +1693,7 @@ bool makePlan(const uint8_t* skel, Plan& p, int who) {
     }
     const V root0 = rest(p.joint[0]).t - hips.t, end0 = rest(p.joint[N - 1]).t - hips.t;
     const bool ownTail = own.tail && len(root0 - own.first) < 0.01f && len(end0 - own.last) < 0.01f;
+    p.stream = ownTail;
     p.tail = looksLikeTail(p.shape, ownTail || p.wear.there);   // the model with wings has a short one
     {
         const V root = rest(p.joint[0]).t, end = rest(p.joint[N - 1]).t;
@@ -2181,8 +2187,9 @@ bool follow(Track& tr, const uint8_t* now, bool mayRead, const char* who) {
         static Plan other;   // only this thread's
         const auto found = [](const Plan& a) { return 100 * (a.file >= 0) + a.hair.chains + 2 * a.eyes.there + 2 * a.face.there + 2 * a.look.there + 2 * a.wear.there + 2 * a.piece.there; };
         if (makePlan(now, other, 1) && found(other) > found(p)) p = other;
+        if (tr.model) p.set = kCustom;   // (no model told: nobody we know)
         static int said = 0;
-        if (said < 50 && p.avatar()) ++said, say("another character: moves with %s's settings%s%s", p.who ? "Lucia" : "Jason", p.file >= 0 ? ", its own file: " : "", p.file >= 0 ? g_new[p.file].name : "");
+        if (said < 50 && p.avatar()) ++said, say("another character: moves with the custom characters' settings, on a body like %s's%s%s", p.who ? "Lucia" : "Jason", p.file >= 0 ? ", its own file: " : "", p.file >= 0 ? g_new[p.file].name : "");
     }
     const double took = nowMs() - p0;
     // a change of clothes or weapon keeps the swing; another shape or a new skeleton starts it anew
@@ -2292,7 +2299,7 @@ int gameLook(Track& tr) {
 clip::Store g_clips;
 void gameLids(Track& tr) {
     const Plan* p = tr.plan.load();
-    if (!p || !p->eyes.there || !g_lidFollow.load() || g_eye[p->who][kBlinks].load() <= 0) return tr.lidShut.store(-1);
+    if (!p || !p->eyes.there || !g_lidFollow.load() || g_eye[p->set][kBlinks].load() <= 0) return tr.lidShut.store(-1);
     const auto read = [](void* to, uint64_t from, size_t n) { return copyFrom(to, reinterpret_cast<const void*>(from), n); };
     const double t = nowMs();
     tr.lids.look(read, g_clips, reinterpret_cast<uint64_t>(facePlayer(tr.ped)), t);
@@ -2343,7 +2350,7 @@ void feel(Track& tr, bool limp) {
     tr.moodAt = t + 100;
     tellFace(tr, t);
     if ((!p->face.there && !p->look.there) || !g_faceOn.load()) return;
-    int m = g_mood[p->who].load();
+    int m = g_mood[p->set].load();
     bool picked = false;
     const char* why = "chosen in the menu";
     if (m >= 1 && m <= mood::kPicks) {
@@ -2629,32 +2636,32 @@ void others(const Ped& me, const uint8_t* mine) {
 
 // The tail starts from rest when it is switched on again; the values in use are written down once they stand still for two seconds.
 void watchSettings() {
-    static int seen[2 * kSettings + 13], saidLast[2 * kSettings + 13], on = 1;
+    static int seen[kOwners * kSettings + 13], saidLast[kOwners * kSettings + 13], on = 1;
     static bool started = false;
     static double since = 0;
     static int told = 0;
-    int now[2 * kSettings + 13];
-    for (int i = 0; i < 2 * kSettings; ++i) now[i] = g_set[i / kSettings][i % kSettings].load();
-    now[2 * kSettings] = g_tailOn.load(), now[2 * kSettings + 1] = g_hideHead.load(), now[2 * kSettings + 2] = g_hideTail.load(), now[2 * kSettings + 3] = g_foldEars.load(), now[2 * kSettings + 4] = g_phoneView.load();
-    now[2 * kSettings + 5] = g_reachOn.load(), now[2 * kSettings + 6] = g_reachOut.load(), now[2 * kSettings + 7] = g_reachUp.load(), now[2 * kSettings + 8] = g_hideBoat.load(), now[2 * kSettings + 9] = g_hideBike.load(), now[2 * kSettings + 10] = g_floaty.load(), now[2 * kSettings + 11] = g_set[0][kTailWind].load(), now[2 * kSettings + 12] = g_set[1][kTailWind].load();
-    if (!on && now[2 * kSettings])
+    int now[kOwners * kSettings + 13];
+    for (int i = 0; i < kOwners * kSettings; ++i) now[i] = g_set[i / kSettings][i % kSettings].load();
+    now[kOwners * kSettings] = g_tailOn.load(), now[kOwners * kSettings + 1] = g_hideHead.load(), now[kOwners * kSettings + 2] = g_hideTail.load(), now[kOwners * kSettings + 3] = g_foldEars.load(), now[kOwners * kSettings + 4] = g_phoneView.load();
+    now[kOwners * kSettings + 5] = g_reachOn.load(), now[kOwners * kSettings + 6] = g_reachOut.load(), now[kOwners * kSettings + 7] = g_reachUp.load(), now[kOwners * kSettings + 8] = g_hideBoat.load(), now[kOwners * kSettings + 9] = g_hideBike.load(), now[kOwners * kSettings + 10] = g_floaty.load(), now[kOwners * kSettings + 11] = g_set[0][kTailWind].load(), now[kOwners * kSettings + 12] = g_set[1][kTailWind].load();
+    if (!on && now[kOwners * kSettings])
         for (Track& tr : g_track) tr.newTail.store(true);
-    on = now[2 * kSettings];
+    on = now[kOwners * kSettings];
     if (!started) {
         started = true;
-        for (int i = 0; i < 2 * kSettings; ++i) saidLast[i] = normalOf(i / kSettings, i % kSettings);
-        saidLast[2 * kSettings] = saidLast[2 * kSettings + 1] = saidLast[2 * kSettings + 2] = saidLast[2 * kSettings + 3] = saidLast[2 * kSettings + 4] = saidLast[2 * kSettings + 5] = 1;
-        saidLast[2 * kSettings + 6] = kReachOut, saidLast[2 * kSettings + 7] = kReachUp, saidLast[2 * kSettings + 11] = saidLast[2 * kSettings + 12] = kSetting[kTailWind].normal;
+        for (int i = 0; i < kOwners * kSettings; ++i) saidLast[i] = normalOf(i / kSettings, i % kSettings);
+        saidLast[kOwners * kSettings] = saidLast[kOwners * kSettings + 1] = saidLast[kOwners * kSettings + 2] = saidLast[kOwners * kSettings + 3] = saidLast[kOwners * kSettings + 4] = saidLast[kOwners * kSettings + 5] = 1;
+        saidLast[kOwners * kSettings + 6] = kReachOut, saidLast[kOwners * kSettings + 7] = kReachUp, saidLast[kOwners * kSettings + 11] = saidLast[kOwners * kSettings + 12] = kSetting[kTailWind].normal;
         memcpy(seen, saidLast, sizeof seen);
     }
     if (memcmp(now, seen, sizeof now)) return memcpy(seen, now, sizeof seen), since = nowMs(), void();
     if (!memcmp(now, saidLast, sizeof now) || nowMs() - since < 2000 || told >= 200) return;
     memcpy(saidLast, now, sizeof saidLast), ++told;
-    for (int w = 0; w < 2; ++w) {
+    for (int w = 0; w < kOwners; ++w) {
         const int* v = now + w * kSettings;
-        say("settings, %s: stiffness %d, side swing %d, settle speed %d, idle sway %d, walking sway %d, maximum bend %d, swimming %d, turn looseness %d, ears %d %d %d %d %d %d %d, hair %d %d %d %d %d %d %d", w ? "Lucia" : "Jason", v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], v[12], v[13], v[14], v[15], v[16], v[17], v[18], v[19], v[20], v[21]);
+        say("settings, %s: stiffness %d, side swing %d, settle speed %d, idle sway %d, walking sway %d, maximum bend %d, swimming %d, turn looseness %d, ears %d %d %d %d %d %d %d, hair %d %d %d %d %d %d %d", w == kCustom ? "custom characters" : w ? "Lucia" : "Jason", v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], v[12], v[13], v[14], v[15], v[16], v[17], v[18], v[19], v[20], v[21]);
     }
-    say("settings: tail movement %s, head in first person %s, tail in closed vehicles %s, on boats %s, on bikes %s, ears under a roof %s; Floaty Motion %s, wind on the tail %d / %d", on ? "on" : "OFF", now[2 * kSettings + 1] ? "hidden" : "SHOWN", now[2 * kSettings + 2] ? "hidden" : "SHOWN", now[2 * kSettings + 8] ? "HIDDEN" : "shown", now[2 * kSettings + 9] ? "HIDDEN" : "shown", now[2 * kSettings + 3] ? "folded" : "UP", now[2 * kSettings + 10] ? "ON" : "off", now[2 * kSettings + 11], now[2 * kSettings + 12]);
+    say("settings: tail movement %s, head in first person %s, tail in closed vehicles %s, on boats %s, on bikes %s, ears under a roof %s; Floaty Motion %s, wind on the tail %d / %d", on ? "on" : "OFF", now[kOwners * kSettings + 1] ? "hidden" : "SHOWN", now[kOwners * kSettings + 2] ? "hidden" : "SHOWN", now[kOwners * kSettings + 8] ? "HIDDEN" : "shown", now[kOwners * kSettings + 9] ? "HIDDEN" : "shown", now[kOwners * kSettings + 3] ? "folded" : "UP", now[kOwners * kSettings + 10] ? "ON" : "off", now[kOwners * kSettings + 11], now[kOwners * kSettings + 12]);
 }
 
 bool g_phoneUp = false;
@@ -2831,7 +2838,7 @@ void scriptMain() {
         WAIT(1000);
         t0 = nowMs();
     }
-    say("0.15.0 ready: tiny head in first person, moving tail on every Jason and Lucia (hook put in in %.1f ms)", nowMs() - t0);
+    say("0.15.1 ready: tiny head in first person, moving tail on every Jason and Lucia (hook put in in %.1f ms)", nowMs() - t0);
 
     Track& mine = g_track[0];
     int lastMode = -9, reports = 0, eyeTold = 0, gazeTold = 0;
@@ -3026,27 +3033,27 @@ void scriptMain() {
 // ---- the page in Kerosene's menu -------------------------------------------------------------------
 // Kerosene finds the two exported functions below by itself. All of this runs on its menu fiber; a row only stores a number.
 const KeroseneApiV1* g_kero = nullptr;
-KeroItem g_row[2][kSettings], g_cleanRow = 0;
+KeroItem g_row[kOwners][kSettings], g_cleanRow = 0;
 
 void KEROSENE_CALL onNumber(void* user, int32_t v) {
     const auto i = static_cast<int>(reinterpret_cast<intptr_t>(user));
-    if (i >= 0 && i < 2 * kSettings) g_set[i / kSettings][i % kSettings].store(v);
+    if (i >= 0 && i < kOwners * kSettings) g_set[i / kSettings][i % kSettings].store(v);
 }
 void KEROSENE_CALL onSwitch(void* user, int32_t v) { static_cast<std::atomic<int>*>(user)->store(v != 0); }
 void KEROSENE_CALL onReset(void* user) {
-    const auto at = static_cast<int>(reinterpret_cast<intptr_t>(user)), w = at & 1;   // the page: 0 and 1 the tails, 2 and 3 ears and hair
-    if (at < 0 || at > 3) return;
-    for (int i = at < 2 ? 0 : int(kEars); i < (at < 2 ? int(kEars) : int(kSettings)); ++i) {
+    const auto at = static_cast<int>(reinterpret_cast<intptr_t>(user)), w = at % kOwners, hairs = at / kOwners;   // the page: first the tails, then ears and hair
+    if (at < 0 || at >= 2 * kOwners) return;
+    for (int i = hairs ? int(kEars) : 0; i < (hairs ? int(kSettings) : int(kEars)); ++i) {
         g_set[w][i].store(normalOf(w, i));
         if (g_kero && g_row[w][i]) g_kero->item_set_int(g_kero->context, g_row[w][i], normalOf(w, i));
     }
     char line[60];
-    snprintf(line, sizeof line, "%s: back to normal", kPage[at]);
+    snprintf(line, sizeof line, "%s: back to normal", kPage[hairs][w]);
     if (g_kero) g_kero->notify(g_kero->context, line);
 }
-KeroItem g_eyeRow[2][kEyeSettings], g_holdRow[2];
+KeroItem g_eyeRow[kOwners][kEyeSettings], g_holdRow[kOwners];
 void KEROSENE_CALL onResetEyes(void* user) {
-    const auto w = static_cast<int>(reinterpret_cast<intptr_t>(user)) & 1;
+    const auto w = static_cast<int>(reinterpret_cast<intptr_t>(user)) % kOwners;
     for (int i = 0; i < kEyeSettings; ++i) {
         g_eye[w][i].store(kEyeSetting[i].normal);
         if (g_kero && g_eyeRow[w][i]) g_kero->item_set_int(g_kero->context, g_eyeRow[w][i], kEyeSetting[i].normal);
@@ -3109,9 +3116,9 @@ void KEROSENE_CALL onResetHands(void*) {
     if (g_handRow[1]) g_kero->item_set_int(g_kero->context, g_handRow[1], kReachUp);
     g_kero->notify(g_kero->context, "Eating and Drinking: back to normal");
 }
-KeroItem g_moodRow[2], g_faceRow[2][kFaceSettings];
+KeroItem g_moodRow[kOwners], g_faceRow[kOwners][kFaceSettings];
 void KEROSENE_CALL onResetFace(void* user) {
-    const auto w = static_cast<int>(reinterpret_cast<intptr_t>(user)) & 1;
+    const auto w = static_cast<int>(reinterpret_cast<intptr_t>(user)) % kOwners;
     g_mood[w].store(0);
     if (g_kero && g_moodRow[w]) g_kero->item_set_int(g_kero->context, g_moodRow[w], 0);
     for (int i = 0; i < kFaceSettings; ++i) {
@@ -3123,25 +3130,25 @@ void KEROSENE_CALL onResetFace(void* user) {
     if (g_kero) g_kero->notify(g_kero->context, line);
 }
 void allNormal() {
-    for (int w = 0; w < 2; ++w) for (int i = 0; i < kSettings; ++i) g_set[w][i].store(normalOf(w, i));
+    for (int w = 0; w < kOwners; ++w) for (int i = 0; i < kSettings; ++i) g_set[w][i].store(normalOf(w, i));
     g_clean.store(1), g_wings.store(1), g_wingMove.store(100), g_clothes.store(0), g_piece[0].store(1), g_piece[1].store(1), g_floaty.store(0), g_tailOn.store(1), g_hideHead.store(1), g_hideTail.store(1), g_foldEars.store(1), g_phoneView.store(1), g_hideBoat.store(0), g_hideBike.store(0);
     g_reachOn.store(1), g_reachOut.store(kReachOut), g_reachUp.store(kReachUp);
     for (auto& who : g_eye) for (int i = 0; i < kEyeSettings; ++i) who[i].store(kEyeSetting[i].normal);
-    for (int w = 0; w < 2; ++w) { g_mood[w].store(0); for (int i = 0; i < kFaceSettings; ++i) g_faceSet[w][i].store(kFaceSetting[i].normal); }
-    g_faceOn.store(1), g_log.store(1), g_eyeFollow.store(1), g_lidFollow.store(1), g_eyeShut.store(0), g_eyeShutLying.store(0), g_bones.store(0), g_bonesOf.store(0), g_bonesHow.store(0), g_bonesFingers.store(1), g_bonesLate.store(1), g_eyeHold[0].store(0), g_eyeHold[1].store(0);
+    for (int w = 0; w < kOwners; ++w) { g_mood[w].store(0); for (int i = 0; i < kFaceSettings; ++i) g_faceSet[w][i].store(kFaceSetting[i].normal); }
+    g_faceOn.store(1), g_log.store(1), g_eyeFollow.store(1), g_lidFollow.store(1), g_eyeShut.store(0), g_eyeShutLying.store(0), g_bones.store(0), g_bonesOf.store(0), g_bonesHow.store(0), g_bonesFingers.store(1), g_bonesLate.store(1), g_eyeHold[0].store(0), g_eyeHold[1].store(0), g_eyeHold[2].store(0);
 }
 
 }  // namespace
 
 // The id stays the old one: Kerosene keeps the values and the on/off switch under it, and turns away a second add-on with the same id,
 // so the old file beside this one gets no page.
-KEROSENE_ADDON_MANIFEST("local.vicephysics", "ViceDynamics", "0.15.0", 1);
+KEROSENE_ADDON_MANIFEST("local.vicephysics", "ViceDynamics", "0.15.1", 1);
 extern "C" KEROSENE_EXPORT int32_t KEROSENE_CALL kerosene_addon_info(KeroseneAddonInfoV1* out) {
     if (!out) return KEROSENE_BAD_ARG;
     out->abi_major = KEROSENE_ADDON_ABI_MAJOR, out->abi_minor = 1, out->flags = 0;
     snprintf(out->id, sizeof out->id, "local.vicephysics");
     snprintf(out->name, sizeof out->name, "ViceDynamics");
-    snprintf(out->version, sizeof out->version, "0.15.0");
+    snprintf(out->version, sizeof out->version, "0.15.1");
     return KEROSENE_OK;
 }
 static const char* const kBonesOf[] = {"Yours", "Both"};
@@ -3161,7 +3168,72 @@ extern "C" KEROSENE_EXPORT int32_t KEROSENE_CALL kerosene_addon_init(const Keros
     keep(api->add_list(c, tryOut, "Lucia's Clothes", "What Lucia wears. For a model that brings two outfits. Default: Christmas.", kClothes, wardrobe::kOutfits, 0, onPlain, &g_clothes));
     keep(api->add_toggle(c, tryOut, "Lucia's Wings", "Off: the wings are gone. In cars, planes and helicopters they always are. For a model with wings. Default: on.", 1, onSwitch, &g_wings));
     keep(api->add_int(c, tryOut, "Lucia's Wing Movement", "How much the wings swing and flap. 0: stiff. Default: 100%.", 100, 0, 200, 10, "%d%%", onPlain, &g_wingMove));
-    api->add_link(c, top, "Experimental", "Clothes and wings of models that bring them.", tryOut);
+    for (auto& rows : g_row) for (KeroItem& r : rows) r = 0;
+    const auto tailPage = [&](KeroMenu into, int hairs, int w) {
+        const KeroMenu page = api->menu_create(c, kPage[hairs][w]);
+        if (!page) return false;
+        for (int i = hairs ? int(kEars) : 0; i < (hairs ? int(kSettings) : int(kEars)); ++i) {
+            const Setting& s = kSetting[i];
+            if (w == 0 && i == kFront) continue;   // Jason has no front hair
+            char label[60];
+            if (w == 0 && !strncmp(s.label, "Hair", 4)) snprintf(label, sizeof label, "Mane%s", s.label + 4);
+            else snprintf(label, sizeof label, "%s", s.label);
+            char what[KEROSENE_MAX_DESCRIPTION + 1], normal[20];   // Kerosene keeps its own copy
+            snprintf(normal, sizeof normal, s.fmt, normalOf(w, i));
+            snprintf(what, sizeof what, "%s Default: %s.", s.what, normal);
+            g_row[w][i] = keep(api->add_int(c, page, label, what, normalOf(w, i), s.low, s.high, s.step, s.fmt, onNumber, reinterpret_cast<void*>(intptr_t(w * kSettings + i))));
+        }
+        api->add_action(c, page, "Reset to Normal", "Puts every value on this page back.", onReset, reinterpret_cast<void*>(intptr_t(hairs * kOwners + w)));
+        api->add_link(c, into, kPage[hairs][w], "Changes count at once and are kept.", page);
+        return true;
+    };
+    const auto eyePage = [&](KeroMenu into, int w) {
+        const KeroMenu look = api->menu_create(c, kEyePage[w]);
+        if (!look) return false;
+        g_holdRow[w] = api->add_list(c, look, "Try It Out", "Holds the eyes there while you set the values below. Off: they move by themselves again. Default: Off.", kEyeHold, 6, 0, onPlain, &g_eyeHold[w]);
+        for (int i = 0; i < kEyeSettings; ++i) {
+            const Setting& s = kEyeSetting[i];
+            char what[KEROSENE_MAX_DESCRIPTION + 1], normal[20];
+            snprintf(normal, sizeof normal, s.fmt, s.normal);
+            snprintf(what, sizeof what, "%s Default: %s.", s.what, normal);
+            g_eyeRow[w][i] = keep(api->add_int(c, look, s.label, what, s.normal, s.low, s.high, s.step, s.fmt, onPlain, &g_eye[w][i]));
+        }
+        api->add_action(c, look, "Reset to Normal", "Puts every value on this page back.", onResetEyes, reinterpret_cast<void*>(intptr_t(w)));
+        api->add_link(c, into, kEyePage[w], "Changes count at once and are kept.", look);
+        return true;
+    };
+    const auto facePage = [&](KeroMenu into, int w) {
+        const KeroMenu looks = api->menu_create(c, kFacePage[w]);
+        if (!looks) return false;
+        g_moodRow[w] = keep(api->add_list(c, looks, "Mood", "Automatic: what the game shows on the original's face, and from what goes on, such as a hit or a fall. Any other stays. Default: Automatic.", kMoodRow, mood::kPicks + 1, 0, onPlain, &g_mood[w]));
+        for (int i = 0; i < kFaceSettings; ++i) {
+            const Setting& s = kFaceSetting[i];
+            char what[KEROSENE_MAX_DESCRIPTION + 1], normal[20];
+            snprintf(normal, sizeof normal, s.fmt, s.normal);
+            snprintf(what, sizeof what, "%s Default: %s.", s.what, normal);
+            g_faceRow[w][i] = keep(api->add_int(c, looks, s.label, what, s.normal, s.low, s.high, s.step, s.fmt, onPlain, &g_faceSet[w][i]));
+        }
+        api->add_action(c, looks, "Reset to Normal", "Puts every value on this page back.", onResetFace, reinterpret_cast<void*>(intptr_t(w)));
+        api->add_link(c, into, kFacePage[w], "Changes count at once and are kept.", looks);
+        return true;
+    };
+    // The first page: the custom characters, Jason, Lucia, eating, what is being tried out, then the switches for everybody.
+    KeroMenu dynamics[kOwners];
+    const char* const kDynamics[kOwners] = {"Jason's Dynamics", "Lucia's Dynamics", "Custom Characters' Dynamics"};
+    for (int w = 0; w < kOwners; ++w) if (!(dynamics[w] = api->menu_create(c, kDynamics[w]))) return KEROSENE_ERROR;
+    for (int w = 0; w < kOwners; ++w)
+        if (!tailPage(dynamics[w], 0, w) || (hairOn() && !tailPage(dynamics[w], 1, w)) || !eyePage(dynamics[w], w) || !facePage(dynamics[w], w)) return KEROSENE_ERROR;   // ears and hair only once the models have them
+    const KeroMenu page = api->menu_create(c, "Eating and Drinking");
+    if (!page) return KEROSENE_ERROR;
+    keep(api->add_toggle(c, page, "Hands Reach the Mouth", "Off: the hand stops where a person's mouth would be. Default: on.", 1, onSwitch, &g_reachOn));
+    g_handRow[0] = keep(api->add_int(c, page, "Further Forward", "How far the hand goes on, away from the face. Default: 7 cm.", kReachOut, 0, 12, 1, "%d cm", onPlain, &g_reachOut));
+    g_handRow[1] = keep(api->add_int(c, page, "Further Up", "How far it goes up. Default: 1 cm.", kReachUp, 0, 8, 1, "%d cm", onPlain, &g_reachUp));
+    api->add_action(c, page, "Reset to Normal", "Puts both distances back.", onResetHands, nullptr);
+    api->add_link(c, top, kDynamics[kCustom], "Tail, ears, hair, mane, eyes and face of every character you added to the game.", dynamics[kCustom]);
+    api->add_link(c, top, kDynamics[0], "Tail, ears, mane, eyes and face of the model in Jason's place.", dynamics[0]);
+    api->add_link(c, top, kDynamics[1], "Tail, ears, hair, eyes and face of the model in Lucia's place.", dynamics[1]);
+    api->add_link(c, top, "Eating and Drinking", "Changes count at once and are kept.", page);
+    api->add_link(c, top, "Experimental", "Clothes and wings of models that bring them, and the skeleton.", tryOut);
     keep(api->add_toggle(c, top, "Tail Movement", "Off: the tails stay stiff. Default: on.", 1, onSwitch, &g_tailOn));
     keep(api->add_toggle(c, top, "Floaty Motion", "The air holds tail, ears and hair back: they stream behind in a run, rise in a fall and glide back. Off: springier. Default: off.", 0, onSwitch, &g_floaty));
     keep(api->add_toggle(c, top, "Hide Head in First Person", "Off: your own head can block the view. Default: on.", 1, onSwitch, &g_hideHead));
@@ -3177,59 +3249,6 @@ extern "C" KEROSENE_EXPORT int32_t KEROSENE_CALL kerosene_addon_init(const Keros
     keep(api->add_toggle(c, top, "Blinks Follow the Game", "The eyelids close when the game closes the original's, for example in a blink or asleep. Off, or when the game does nothing: they blink by themselves. Default: on.", 1, onSwitch, &g_lidFollow));
     keep(api->add_toggle(c, top, "Expressions", "The face shows moods, for example angry in a fight. Needs a character with face bones. Default: on.", 1, onSwitch, &g_faceOn));
     keep(api->add_toggle(c, top, "Write the Log", "Notes in ViceHook.log what the plugin does in the game: parts found, how they move, how long it takes. It stays on your PC, nothing is sent. Off: errors only. Default: on.", 1, onSwitch, &g_log));
-    for (auto& rows : g_row) for (KeroItem& r : rows) r = 0;
-    for (int at = 0; at < (hairOn() ? 4 : 2); ++at) {   // ears and hair only once the models have them
-        const int w = at & 1;
-        const KeroMenu page = api->menu_create(c, kPage[at]);
-        if (!page) return KEROSENE_ERROR;
-        for (int i = at < 2 ? 0 : int(kEars); i < (at < 2 ? int(kEars) : int(kSettings)); ++i) {
-            const Setting& s = kSetting[i];
-            if (w == 0 && i == kFront) continue;   // Jason has no front hair
-            char label[60];
-            if (w == 0 && !strncmp(s.label, "Hair", 4)) snprintf(label, sizeof label, "Mane%s", s.label + 4);
-            else snprintf(label, sizeof label, "%s", s.label);
-            char what[KEROSENE_MAX_DESCRIPTION + 1], normal[20];   // Kerosene keeps its own copy
-            snprintf(normal, sizeof normal, s.fmt, normalOf(w, i));
-            snprintf(what, sizeof what, "%s Default: %s.", s.what, normal);
-            g_row[w][i] = keep(api->add_int(c, page, label, what, normalOf(w, i), s.low, s.high, s.step, s.fmt, onNumber, reinterpret_cast<void*>(intptr_t(w * kSettings + i))));
-        }
-        api->add_action(c, page, "Reset to Normal", "Puts every value on this page back.", onReset, reinterpret_cast<void*>(intptr_t(at)));
-        api->add_link(c, top, kPage[at], "Changes count at once and are kept.", page);
-    }
-    for (int w = 0; w < 2; ++w) {
-        const KeroMenu look = api->menu_create(c, kEyePage[w]);
-        if (!look) return KEROSENE_ERROR;
-        g_holdRow[w] = api->add_list(c, look, "Try It Out", "Holds the eyes there while you set the values below. Off: they move by themselves again. Default: Off.", kEyeHold, 6, 0, onPlain, &g_eyeHold[w]);
-        for (int i = 0; i < kEyeSettings; ++i) {
-            const Setting& s = kEyeSetting[i];
-            char what[KEROSENE_MAX_DESCRIPTION + 1], normal[20];
-            snprintf(normal, sizeof normal, s.fmt, s.normal);
-            snprintf(what, sizeof what, "%s Default: %s.", s.what, normal);
-            g_eyeRow[w][i] = keep(api->add_int(c, look, s.label, what, s.normal, s.low, s.high, s.step, s.fmt, onPlain, &g_eye[w][i]));
-        }
-        api->add_action(c, look, "Reset to Normal", "Puts every value on this page back.", onResetEyes, reinterpret_cast<void*>(intptr_t(w)));
-        api->add_link(c, top, kEyePage[w], "Changes count at once and are kept.", look);
-    }
-    const KeroMenu page = api->menu_create(c, "Eating and Drinking");
-    if (!page) return KEROSENE_ERROR;
-    keep(api->add_toggle(c, page, "Hands Reach the Mouth", "Off: the hand stops where a person's mouth would be. Default: on.", 1, onSwitch, &g_reachOn));
-    g_handRow[0] = keep(api->add_int(c, page, "Further Forward", "How far the hand goes on, away from the face. Default: 7 cm.", kReachOut, 0, 12, 1, "%d cm", onPlain, &g_reachOut));
-    g_handRow[1] = keep(api->add_int(c, page, "Further Up", "How far it goes up. Default: 1 cm.", kReachUp, 0, 8, 1, "%d cm", onPlain, &g_reachUp));
-    api->add_action(c, page, "Reset to Normal", "Puts both distances back.", onResetHands, nullptr);
-    for (int w = 0; w < 2; ++w) {
-        const KeroMenu looks = api->menu_create(c, kFacePage[w]);
-        if (!looks) return KEROSENE_ERROR;
-        g_moodRow[w] = keep(api->add_list(c, looks, "Mood", "Automatic: what the game shows on the original's face, and from what goes on, such as a hit or a fall. Any other stays. Default: Automatic.", kMoodRow, mood::kPicks + 1, 0, onPlain, &g_mood[w]));
-        for (int i = 0; i < kFaceSettings; ++i) {
-            const Setting& s = kFaceSetting[i];
-            char what[KEROSENE_MAX_DESCRIPTION + 1], normal[20];
-            snprintf(normal, sizeof normal, s.fmt, s.normal);
-            snprintf(what, sizeof what, "%s Default: %s.", s.what, normal);
-            g_faceRow[w][i] = keep(api->add_int(c, looks, s.label, what, s.normal, s.low, s.high, s.step, s.fmt, onPlain, &g_faceSet[w][i]));
-        }
-        api->add_action(c, looks, "Reset to Normal", "Puts every value on this page back.", onResetFace, reinterpret_cast<void*>(intptr_t(w)));
-        api->add_link(c, top, kFacePage[w], "Changes count at once and are kept.", looks);
-    }
     if (KEROSENE_API_HAS(api, world_to_screen)) {   // Kerosene 0.15 and later can draw
         KeroHudDescV1 d{};
         d.size = sizeof d, d.id = "bones", d.name = "Bones", d.description = "The skeleton over the picture. Switched on in ViceDynamics: Show Bones.", d.width = 1920, d.height = 1080, d.scale = 1, d.flags = KEROSENE_HUD_FULLSCREEN, d.draw = drawBones;
@@ -3242,10 +3261,9 @@ extern "C" KEROSENE_EXPORT int32_t KEROSENE_CALL kerosene_addon_init(const Keros
             keep(api->add_list(c, looks, "Style", "Bars as thick as real ones, or thin lines. Default: Bars.", kBonesHow, 2, 0, onPlain, &g_bonesHow));
             keep(api->add_toggle(c, looks, "Fingers", "Off: the hands stay clear. Default: on.", 1, onSwitch, &g_bonesFingers));
             keep(api->add_int(c, looks, "Frames Behind", "If the bones run ahead of a running body, take more; if they trail behind it, less. Default: 1.", 1, 0, 3, 1, "%d", onPlain, &g_bonesLate));
-            api->add_link(c, top, "Bones", "Show the skeleton in the game.", looks);
+            api->add_link(c, tryOut, "Bones", "Show the skeleton in the game.", looks);
         }
     }
-    api->add_link(c, top, "Eating and Drinking", "Changes count at once and are kept.", page);
     g_kero = api;
     if (oldFileThere()) api->notify(c, "ViceDynamics: delete the old VicePhysics.asi from the mods folder");
     return KEROSENE_OK;

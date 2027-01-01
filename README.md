@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Everest3111/ViceDynamics/releases/latest"><img src="docs/badge-v0.15.0.svg" alt="Release: v0.15.0"></a>
+  <a href="https://github.com/Everest3111/ViceDynamics/releases/latest"><img src="docs/badge-v0.15.1.svg" alt="Release: v0.15.1"></a>
 </p>
 
 <p align="center"><img src="docs/importer-preview.gif" width="640" alt="A blue and a pink dummy standing, walking and running with their bones shown, the tails, ears and hair moving"></p>
@@ -74,7 +74,7 @@ When a mood lasts, the face relaxes to a hint of it after a few seconds. A mood 
 | --- | --- |
 | **Works** | Happy, smug and angry faces, seen in the game with the selfie expressions |
 | **Hardly tested** | Sad, surprised and hurt faces, closing one eye alone for a wink, and moods in cutscenes |
-| **Not there yet** | Talking: the mouth doesn't move with the words. Some faces look a bit odd, mostly around the mouth |
+| **Not there yet** | Lips and cheeks that form the words. When somebody talks, the game moves the jaw. Some faces look a bit odd, mostly around the mouth |
 | **Needs** | A character with face bones. [The guide](docs/MODELS.md#facial-expressions-bones-for-brows-cheeks-and-mouth) shows how to add them to yours, in Jason's or Lucia's place |
 
 Don't like it? Switch **Expressions** off, or turn **Strength** down.
@@ -138,7 +138,7 @@ tail.
 
 1. Get your character into the game first, with VicePeds Continued or the [VicePeds Continued Importer](https://github.com/Everest3111/VicePeds-Continued/blob/main/docs/IMPORTER.md), and check that it shows up.
 2. **Close the game.**
-3. Download `ViceDynamics-0.15.0.zip` from [Releases](https://github.com/Everest3111/ViceDynamics/releases) and unzip it, or [build](#build) `ViceDynamics.asi` yourself.
+3. Download `ViceDynamics-0.15.1.zip` from [Releases](https://github.com/Everest3111/ViceDynamics/releases) and unzip it, or [build](#build) `ViceDynamics.asi` yourself.
 4. Copy `ViceDynamics.asi` into the `mods` folder, next to `ViceHook.dll`. It is the folder VicePeds Continued is in too. **If `VicePhysics.asi` is there, delete it.**
 5. Start the game and load your save.
 
@@ -153,7 +153,7 @@ mods\
 **To check it,** open `ViceHook.log` in the same folder and look for these lines:
 
 ```
-[ViceDynamics] 0.15.0 ready: ...
+[ViceDynamics] 0.15.1 ready: ...
 [ViceDynamics] tail found: ...
 [ViceDynamics] ears and hair found: ...
 [ViceDynamics] eyes found
@@ -180,13 +180,23 @@ the street and try. They are kept for next time, every description ends with the
 | Hair or ears that bob less when walking | Hair Bounce or Ear Bounce down |
 | Ears that stand still | Ear Movement and Ear Flicks to 0 |
 | Eyes that always look about by themselves | Eyes Follow the Game off |
-| Stronger or weaker expressions | The page Jason's Face or Lucia's Face: Strength |
+| Stronger or weaker expressions | Jason's, Lucia's or Custom Characters' Dynamics, then Face: Strength |
 | Calmer eyes | Look Changes and Blinking down |
 | Consumables (food, drinks etc.) that stop short of the mouth, or go into the face | Eating and Drinking: Further Forward, Further Up |
 
 ## Settings
 
-**Experimental** (the first row)
+The page starts with these rows. The switches for everybody are below them.
+
+| Row | What is in it |
+| --- | --- |
+| Custom Characters' Dynamics | Tail, ears, hair, mane, eyes and face of every character you added to the game |
+| Jason's Dynamics | The same for the character in Jason's place |
+| Lucia's Dynamics | The same for the character in Lucia's place |
+| Eating and Drinking | How far the hands go to the mouth |
+| Experimental | Clothes and wings of models that bring them, and **Bones** |
+
+**Experimental**
 
 | Setting | Default | What it does |
 | --- | --- | --- |
@@ -196,7 +206,7 @@ the street and try. They are kept for next time, every description ends with the
 | Lucia's Wings | on | Off: the wings are gone. For a model with wings |
 | Lucia's Wing Movement | 100 % | 0–200 %. How much the wings swing and flap. 0: stiff |
 
-**ViceDynamics**
+**The switches for everybody**
 
 | Setting | Default | What it does |
 | --- | --- | --- |
@@ -216,7 +226,7 @@ the street and try. They are kept for next time, every description ends with the
 | Expressions | on | Experimental. The face shows moods. Needs a character with face bones |
 | Write the Log | on | Notes what the plugin does, to find problems: see [What the log is for](#what-the-log-is-for). Off: only errors are written, and nothing is measured |
 
-**Jason's Tail, Lucia's Tail**
+**Tail** (Jason's, Lucia's and Custom Characters')
 
 | Setting | Range | Default | What it does |
 | --- | --- | --- | --- |
@@ -230,7 +240,7 @@ the street and try. They are kept for next time, every description ends with the
 | Turn Looseness | 0–200 % | 100 | How far it is left behind and drifts after a quick turn, and with Floaty Motion also when you run |
 | Tail in the Wind | 0–300 % | 100 | How much the wind of a ride lifts it, on bikes and boats |
 
-**Jason's Ears and Mane, Lucia's Ears and Hair**
+**Ears, hair and mane** (Jason's Ears and Mane, Lucia's Ears and Hair, Custom Characters' Ears, Hair and Mane)
 
 | Setting | Range | Default | What it does |
 | --- | --- | --- | --- |
@@ -243,13 +253,13 @@ the street and try. They are kept for next time, every description ends with the
 | Ear Flicks | 0–300 % | 0 | How often an ear flicks by itself. 0: never |
 | Hair / Mane Stiffness | 50–200 % | 100 | How strongly it is pulled back to its shape |
 | Hair / Mane Movement | 0–200 % | 100 | How loose it is. 0: it stays still |
-| Front Hair Movement | 0–200 % | 100 | The same for the front hair alone. Lucia only |
+| Front Hair Movement | 0–200 % | 100 | The same for the front hair alone. Not for Jason |
 | Hair / Mane Settle Speed | 50–250 % | 100 | How soon it stops swinging |
 | Hair / Mane Maximum Bend | 30–100 % | 100 | How far it may swing out |
 | Hair / Mane in the Wind | 0–300 % | 100 | How much it blows back at speed |
-| Hair / Mane Bounce | 0–200 % | Jason 50, Lucia 30 | How much it bobs with every step |
+| Hair / Mane Bounce | 0–200 % | Lucia 30, others 50 | How much it bobs with every step |
 
-**Jason's Eyes, Lucia's Eyes**
+**Eyes** (Jason's, Lucia's and Custom Characters')
 
 | Setting | Range | Default | What it does |
 | --- | --- | --- | --- |
@@ -264,7 +274,7 @@ the street and try. They are kept for next time, every description ends with the
 | Eyelids Follow | 0–150 % | 60 | How much the lids go along with the pupils |
 | Sleepy Eyes | 0–80 % | 0 | How far the lids hang down |
 
-**Jason's Face, Lucia's Face** (experimental)
+**Face** (Jason's, Lucia's and Custom Characters', experimental)
 
 | Setting | Range | Default | What it does |
 | --- | --- | --- | --- |
@@ -282,7 +292,7 @@ the street and try. They are kept for next time, every description ends with the
 
 The two distances count for both leads. The game's own Jason and Lucia eat and drink as usual. Without Kerosene the defaults are used.
 
-**Bones** (new, needs Kerosene 0.15 or newer)
+**Bones** (under Experimental, needs Kerosene 0.15 or newer)
 
 | Setting | Choices | Default | What it does |
 | --- | --- | --- | --- |

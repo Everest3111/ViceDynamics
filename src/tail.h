@@ -74,6 +74,14 @@ constexpr float kSway = 0;                      // for tests that measure agains
 constexpr float kSway = 0.050f;                 // the slow swaying of its own, radians a joint; it runs down the tail as a wave
 #endif
 constexpr float kStep = 1.f / 240.f;
+// A tail out of a new character's own file moves the way people know from social VR: it has no swinging of its own, it is simply left where it was
+// in the world while the body goes on, and is drawn back to its shape a share of the way at every beat. A run lays it out behind the body, a turn
+// lets it trail in one curve. The numbers are common ones for a tail there; the workings are our own.
+constexpr float kBeat = 1.f / 60.f;               // the shares below count for a step of this length
+constexpr float kPull = 0.35f;                    // share of the way back to its shape
+constexpr float kKeep = 0.35f;                    // share of its own movement that it keeps
+constexpr float kAlong = 0.2f;                    // share of the body's movement that carries it along
+constexpr float kWorldBend = 0.785f, kWorldTip = 0.8f;   // the most a joint bends, radians, and the last one's share of that
 // A quick turn sets the tail loose: for a while the springs hardly hold it, it is left behind and drifts after the body, almost weightless.
 constexpr float kSpinLow = 1.2f, kSpinHigh = 3.2f;   // radians a second: turning slower than the first changes nothing (a walk's swaying), from the second on it is all loose
 constexpr float kSlackSide = 1.6f, kSlackUp = 0.5f;  // how much weaker the springs get, sideways and up
@@ -91,6 +99,7 @@ struct Tune {
     float loosen = 1;                // how loose a quick turn makes it
     float wind = 1;                  // how much of the ride's wind it feels
     bool floaty = false;             // the other way to move, below
+    bool world = false;              // left behind in the world (kPull and the others above)
     float level = 0;                 // how much each piece keeps to its own slope at rest, up and down, instead of taking on the whole turn of the pieces before it
 };
 
@@ -239,7 +248,10 @@ struct Chain {
             live = true;
         }
         const float dt = std::fmin(in.dt, 1.f / 12);
-        const int steps = dt > 0.0005f ? int(std::ceil(dt / kStep)) : 0;
+        const bool world = tune.world && !airy && !in.limp && !in.car && soak < 0.02f;
+        if (world) trailBehind(s, in, dir, goal[0], swayBy);
+        else worldLive = false;
+        const int steps = !world && dt > 0.0005f ? int(std::ceil(dt / kStep)) : 0;
         {
             const V now = in.car && in.open && !in.limp ? in.speed * (kRideWind * tune.wind / (1 + len(in.speed) / kRideFull)) : V{0, 0, 0};
             gale = !blown ? now : gale + (now - gale) * (1 - std::exp(-in.dt / kGale)), blown = true;
@@ -343,6 +355,56 @@ struct Chain {
     float yawWas = 0, spin = 0, slack = 0;   // how fast it all turns, and how loose that has made the tail (0 to 1)
 
 private:
+    V at[N + 1], was[N + 1], shown[N + 1];   // now, a beat ago (both seen from where the body is now), and a beat ago as it was drawn
+    bool worldLive = false;
+    float wait = 0, owed = 0;                // time and turning not yet worked off
+    void trailBehind(const Shape& s, const Input& in, Q dir, V root, float swayBy) {
+        const Tune& tune = in.tune;
+        if (!worldLive) {
+            for (int i = 0; i <= N; ++i) at[i] = was[i] = shown[i] = p[i];
+            worldLive = true, wait = owed = 0;
+        }
+        owed += in.turn, wait += std::fmin(in.dt, 1.f / 12);
+        const int beats = int(wait / kBeat);
+        wait -= float(beats) * kBeat;
+        // The sliders: 100 % (Side Swing 150, Settle Speed 120, Maximum Bend 60) are the numbers above.
+        const float pull = std::fmin(0.9f, kPull * tune.stiff), pullSide = std::fmin(0.9f, pull * 1.5f / tune.swing), keep = std::fmin(0.92f, kKeep * 1.2f / tune.settle);
+        const float left = 1 - kAlong, most = kWorldBend * std::fmin(1.f, tune.bend / kBend), quick = len(in.speed);
+        const V back = in.speed * (-kBeat * left * (quick > 9 ? 9 / quick : 1.f));
+        for (int n = 0; n < beats; ++n) {
+            const float a = owed / float(beats - n), by = -std::fmax(-0.5f, std::fmin(0.5f, a)) * left * tune.loosen, ca = std::cos(by), sa = std::sin(by);
+            owed -= a;
+            auto stay = [&](V o) { return V{ca * o.x - sa * o.y, sa * o.x + ca * o.y, o.z} + back; };   // where it is when it doesn't go along
+            for (int i = 0; i <= N; ++i) shown[i] = at[i];
+            at[0] = at[0] + (root - at[0]) * (1 / float(beats - n));
+            Q frame = dir;
+            for (int i = 1; i <= N; ++i) {
+                const V r = restPiece(s, i), here = stay(at[i]), before = stay(was[i]);
+                const float bend = kSway * swayBy * sway * (0.75f + 0.25f * std::sin(drift)) * std::sin(phase - 0.75f * float(i));
+                const V aim = rot(Q{0, 0, std::sin(bend / 2), std::cos(bend / 2)}, rot(frame, r)), want = at[i - 1] + aim;
+                V q = here + (here - before) * keep;
+                q = {q.x + (want.x - q.x) * pullSide, q.y + (want.y - q.y) * pullSide, q.z + (want.z - q.z) * pull};
+                if (want.z > s.ground + 0.05f) q.z = std::fmax(q.z, s.ground);
+                V d = q - at[i - 1];
+                if (len(d) < 1e-5f) d = aim;
+                const Q full = arc(aim, d);
+                const float half = std::acos(std::fmin(1.f, std::fabs(full.w))), limit = most * (1 - (1 - kWorldTip) * float(i - 1) / float(N - 1)) / 2;
+                if (half > limit) {
+                    const float k = std::sin(limit) / std::sin(half);
+                    d = rot(Q{full.x * k, full.y * k, full.z * k, std::cos(limit)}, aim);
+                }
+                d = d * (len(r) / std::fmax(len(d), 1e-5f));
+                was[i] = here, at[i] = at[i - 1] + d;
+                frame = norm(mul(arc(rot(frame, r), d), frame));
+            }
+        }
+        const float part = wait / kBeat;     // between two beats
+        p[0] = root;
+        for (int i = 1; i <= N; ++i) {
+            const V one = shown[i] - shown[i - 1], two = at[i] - at[i - 1], d = one + (two - one) * part;
+            p[i] = p[i - 1] + d * (len(restPiece(s, i)) / std::fmax(len(d), 1e-5f)), v[i] = {0, 0, 0};
+        }
+    }
     static V restPiece(const Shape& s, int i) { return (i < N ? s.joint[i].t : s.tip) - s.joint[i - 1].t; }
 };
 
