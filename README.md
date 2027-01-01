@@ -55,7 +55,6 @@ It is an **optional plugin for [VicePeds Continued](https://github.com/Everest31
 | **Tail** | Lags behind and drifts when you turn, trails when you run, floats when you swim, and goes limp with you in a ragdoll |
 | **Ears** | Bob with your steps, blow back at speed, and flick by themselves now and then |
 | **Mane and hair** | Swing as you move, and stream back on bikes and boats |
-| **Wings** (new) | Sway when you walk, lie back in a run, open in a long fall. Hidden in closed vehicles, or switched off |
 
 **Added parts** (new in 0.16.0-rc1, for characters from the [importer](https://github.com/Everest3111/VicePeds-Continued/blob/main/docs/IMPORTER.md))
 
@@ -98,7 +97,7 @@ Don't like it? Switch **Expressions** off, or turn **Strength** down.
 | Switch | What it does |
 | --- | --- |
 | **Lucia's Clothes** | Changes between two outfits while you play. Both are in the model, each on spare bones of its own. The one worn follows the body, the other is shrunk to almost nothing inside the chest, so nothing has to load |
-| **Lucia's Wings** | Wings on or off. They hang on six spare bones, three on each side |
+| **Lucia's Wings** | Wings on or off. They hang on six spare bones, three on each side. They sway when you walk, lie back in a run and open in a long fall, and are hidden in closed vehicles |
 | **Jason's Jacket, Lucia's Sweater** (new) | One piece of clothing on or off while you play. The body under it is in the model too |
 
 On other characters these switches do nothing. There is no guide yet for making such a model.
