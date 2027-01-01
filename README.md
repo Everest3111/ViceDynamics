@@ -59,7 +59,7 @@ It is an **optional plugin for [VicePeds Continued](https://github.com/Everest31
 
 **Added parts** (new in 0.16.0-rc1, for characters from the [importer](https://github.com/Everest3111/VicePeds-Continued/blob/main/docs/IMPORTER.md))
 
-Any other bone can move too: a cape, a skirt, a chest fluff, and the spring bones of a VRM. Every part has a switch and five sliders in the menu, under **Added Parts** with the character's name.
+Any other bone can have dynamic physics too: a cape, a skirt, a chest fluff, and the spring bones of a VRM. Every part has a switch and five sliders in the menu, under **Added Parts** with the character's name.
 
 **Eye simulation** (new, for characters with [eye bones](docs/MODELS.md#eyes-up-to-five-bones))
 
