@@ -8,19 +8,22 @@
 // Any of the eyes' five lines may be missing.
 //   face  shape  tag  x y z  x y z                              a bone of the face, and how far it goes for that shape at its strongest;
 //                                                               a bone may have a line for each shape, with the same place in all
+//   shut  expression  0..1                                     how far that whole expression shuts the eyes
 //   who   jason|lucia                                         only for a new character's file: whose settings in the menu it moves with
 // Lengths in metres: x to the character's left, y backwards, z up. Tags are hexadecimal.
 #pragma once
 #include "eyes.h"
 #include "hairshape.h"
+#include "chain.h"
 #include "mood.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 namespace character {
 constexpr int kFace = 24;     // the most bones a face may have
-constexpr const char* kShapeName[mood::kShut] = {"browdown", "browinner", "browouter", "smile", "frown", "cheeks", "nose", "wide"};
-struct FaceBone { int tag; tail::V place, way[mood::kShut]; bool has[mood::kShut]; };
+constexpr int kShapes = mood::kShut + mood::kWholes;   // parts of a face, then whole expressions
+constexpr const char* kShapeName[kShapes] = {"browdown", "browinner", "browouter", "smile", "frown", "cheeks", "nose", "wide", "happy", "angry", "sad", "surprised", "relaxed"};
+struct FaceBone { int tag; tail::V place, way[kShapes]; bool has[kShapes]; };
 struct Own {
     hair::Table part[8]{};
     int parts = 0;
@@ -31,9 +34,14 @@ struct Own {
     eyes::Table eye{};
     FaceBone face[kFace]{};
     int faces = 0;
+    float shut[mood::kWholes]{};
+    chain::Group group[chain::kGroups]{};   // parts the maker added: what each group is called and how it moves
+    chain::Table chain[chain::kChains]{};
+    chain::Around around[chain::kBodies]{};
+    int groups = 0, chains = 0, arounds = 0;
     int who = 0;              // whose settings a new character moves with: 0 Jason's, 1 Lucia's
     int bad = 0;              // lines that made no sense
-    bool any() const { return tail || parts || eyes || faces; }
+    bool any() const { return tail || parts || eyes || faces || chains; }
 };
 // TEXT is cut into words. Everything outside sensible limits is refused: the numbers go into the game's skeleton.
 inline Own read(char* text) {
@@ -103,10 +111,19 @@ inline Own read(char* text) {
             if (at == 0) out.eye.down = way[0];
             if (at == 1) out.eye.up = way[0];
             if (at == 2) out.eye.left = way[0], out.eye.right = way[1], out.eye.upward = way[2], out.eye.downward = way[3];
+        } else if (!strcmp(word, "shut")) {
+            const char* which = strtok_s(nullptr, " \t", &rest);
+            const char* w = strtok_s(nullptr, " \t", &rest);
+            int shape = -1;
+            for (int i = 0; which && i < mood::kWholes; ++i) if (!strcmp(which, kShapeName[mood::kShut + i])) shape = i;
+            char* end = nullptr;
+            const float much = w ? strtof(w, &end) : -1;
+            if (shape < 0 || !w || end == w || *end || !(much >= 0 && much <= 1)) { ++out.bad; continue; }
+            out.shut[shape] = much;
         } else if (!strcmp(word, "face")) {
             const char* which = strtok_s(nullptr, " \t", &rest);
             int shape = -1;
-            for (int i = 0; which && i < mood::kShut; ++i) if (!strcmp(which, kShapeName[i])) shape = i;
+            for (int i = 0; which && i < kShapes; ++i) if (!strcmp(which, kShapeName[i])) shape = i;
             const char* w = strtok_s(nullptr, " \t", &rest);
             char* end = nullptr;
             const long v = w ? strtol(w, &end, 16) : 0;
@@ -118,6 +135,51 @@ inline Own read(char* text) {
             if (!good) { ++out.bad; continue; }
             if (at == out.faces) out.face[out.faces++].tag = int(v), out.face[at].place = where;
             out.face[at].way[shape] = way, out.face[at].has[shape] = true;
+        } else if (!strcmp(word, "group")) {   // stiffness, bounce, follow the body, gravity, maximum bend; then the name
+            constexpr int low[] = {1, 0, 0, -100, 5}, high[] = {90, 95, 100, 100, 120};
+            chain::Group g;
+            bool good = out.groups < chain::kGroups;
+            for (int i = 0; good && i < 5; ++i) {
+                float v = 0;
+                good = number(v, 120) && v >= float(low[i]) && v <= float(high[i]);
+                g.value[chain::kPullBack + i] = int(v < 0 ? v - 0.5f : v + 0.5f);
+            }
+            while (rest && (*rest == ' ' || *rest == '\t')) ++rest;
+            int k = 0;
+            for (const char* w = rest; good && w && *w && k < 32; ++w) if (static_cast<unsigned char>(*w) >= 32 && *w != '/' && *w != '=' && *w != ':') g.name[k++] = *w;
+            while (k > 0 && (static_cast<unsigned char>(g.name[k - 1]) & 0xC0) == 0x80 && k == 32) --k;   // not through the middle of a letter
+            g.name[k] = 0;
+            if (good && !k) snprintf(g.name, sizeof g.name, "Part %d", out.groups + 1);
+            for (int i = 0; good && i < out.groups; ++i) good = strcmp(out.group[i].name, g.name) != 0;
+            if (good) out.group[out.groups++] = g;
+            else ++out.bad;
+        } else if (!strcmp(word, "chain") || !strcmp(word, "around")) {
+            auto tag = [&](int& v) {
+                const char* w = strtok_s(nullptr, " \t", &rest);
+                char* end = nullptr;
+                v = w ? int(strtol(w, &end, 16)) : 0;
+                return w && end != w && !*end && v > 0 && v < 0x10000;
+            };
+            if (*word == 'a') {
+                chain::Around a;
+                if (out.arounds < chain::kBodies && tag(a.anchor) && place(a.a, 2) && place(a.b, 2) && number(a.radius, 0.6f) && a.radius > 0) out.around[out.arounds++] = a;
+                else ++out.bad;
+                continue;
+            }
+            chain::Table t;
+            float g = 0, n = 0;
+            bool good = out.chains < chain::kChains && number(g, 99) && g >= 0 && g < float(out.groups) && tag(t.anchor) && number(n, chain::kJoints) && n >= 1;
+            t.group = int(g), t.n = int(n);
+            for (int i = 0; good && i < t.n; ++i) {
+                good = tag(t.tag[i]) && t.tag[i] != t.anchor;
+                for (int k = 0; good && k < i; ++k) good = t.tag[k] != t.tag[i];
+                for (int c = 0; good && c < out.chains; ++c) for (int k = 0; k < out.chain[c].n; ++k) good = good && out.chain[c].tag[k] != t.tag[i];   // a bone does one thing
+            }
+            for (int i = 0; good && i < t.n; ++i) good = place(t.place[i], 3);
+            good = good && place(t.tip, 3);
+            for (int i = 0; good && i < t.n; ++i) good = tail::len((i + 1 < t.n ? t.place[i + 1] : t.tip) - t.place[i]) > 0.01f;
+            if (good) out.chain[out.chains++] = t;
+            else ++out.bad;
         }
     }
     return out;

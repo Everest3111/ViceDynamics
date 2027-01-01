@@ -16,6 +16,11 @@ constexpr int kOrder[kBones] = {6, 7, 8, 9, 0, 1, 2, 3, 4, 5};
 
 // The first seven are in the menu, the others only come from the game's own moods (gamemood.h). kOther: a mood of the game nobody has placed.
 enum Mood { kNeutral, kHappy, kSmug, kAngry, kSad, kSurprised, kHurt, kPicks, kContent = kPicks, kExcited, kFurious, kKiss, kScared, kDisgust, kFocus, kDrunk, kTired, kAsleep, kMoods, kOther = 255 };
+// A character's file can also have whole expressions, as a VRM has them: a mood is then a share of one or two of those.
+enum Whole { kWHappy, kWAngry, kWSad, kWSurprised, kWRelaxed, kWholes };
+constexpr float kWhole[kMoods][kWholes] = {{0, 0, 0, 0, 0}, {1, 0, 0, 0, 0}, {0, 0, 0, 0, .8f}, {0, 1, 0, 0, 0}, {0, 0, 1, 0, 0}, {0, 0, 0, 1, 0}, {0, .3f, .8f, 0, 0},   // neutral ... hurt
+                                           {0, 0, 0, 0, .6f}, {.8f, 0, 0, .4f, 0}, {0, 1.2f, 0, 0, 0}, {0, 0, 0, 0, .4f}, {0, 0, .5f, .7f, 0}, {0, .7f, .3f, 0, 0},       // content, excited, furious, kissing, scared, disgusted
+                                           {0, .35f, 0, 0, 0}, {0, 0, 0, 0, .7f}, {0, 0, .35f, 0, 0}, {0, 0, 0, 0, 0}};                                               // focused, drunk, tired, asleep
 constexpr const char* kName[kMoods] = {"Neutral", "Happy", "Smug", "Angry", "Sad", "Surprised", "Hurt", "Content", "Excited", "Furious", "Kissing", "Scared", "Disgusted", "Focused", "Drunk", "Tired", "Asleep"};
 //                                   brows: down, inner, outer up | smile frown cheeks nose | eyes wide, shut
 constexpr float kMix[kMoods][kMixed] = {{0, 0, 0, 0, 0, 0, 0, 0, 0},
@@ -44,7 +49,7 @@ inline float settled(float seconds) {
     return 1 - (1 - kLeft) * x * x * (3 - 2 * x);
 }
 struct Face {
-    float now[kMixed]{};
+    float now[kMixed]{}, whole[kWholes]{};
     // Goes from one mood to the next in about a third of a second.
     void step(float dt, int mood, float strength, float speed) {
         dt = std::fmax(0.f, std::fmin(dt, 0.25f));
@@ -53,6 +58,11 @@ struct Face {
             const float to = std::fmin(i == kShut ? (mood == kAsleep ? 1.f : 0.8f) : 1.4f, kMix[mood >= 0 && mood < kMoods ? mood : 0][i] * strength);
             now[i] += (to - now[i]) * part;
             if (std::fabs(to - now[i]) < 1e-4f) now[i] = to;
+        }
+        for (int i = 0; i < kWholes; ++i) {
+            const float to = std::fmin(1.4f, kWhole[mood >= 0 && mood < kMoods ? mood : 0][i] * strength);
+            whole[i] += (to - whole[i]) * part;
+            if (std::fabs(to - whole[i]) < 1e-4f) whole[i] = to;
         }
     }
     // LIDS: how far they are shut in all, the mood's own share included; AX, AY: how far they go along with the look, left and up positive.

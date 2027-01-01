@@ -19,6 +19,7 @@
 #include "bones.h"
 #include "hair.h"
 #include "arm.h"
+#include "chain.h"
 #include "character.h"
 #include "wardrobe.h"
 #include "piecedata.h"
@@ -119,10 +120,15 @@ struct Plan {
     HairPlan hair;
     tail::Q skull;                // the head's turn at rest
     ArmPlan arm[2];
+    struct AddedPlan {            // the parts the character's maker added (chain.h)
+        int chains, bodies;
+        struct One { int group; int16_t anchor, joint[chain::kJoints], up[chain::kJoints]; chain::Shape shape; } one[chain::kChains];
+        struct { int16_t anchor; tail::V a, b; } body[chain::kBodies];
+    } added;
     struct { int joints, pieces; int16_t bone[bones::kMostJoints]; bones::Piece piece[bones::kMostPieces]; } show;   // the skeleton to draw
     struct { bool there; int16_t joint[eyes::kBones], up[eyes::kBones]; tail::Q q[eyes::kBones]; eyes::Table of; } eyes;
     struct { bool there; int16_t joint[mood::kBones], up[mood::kBones]; tail::Q q[mood::kBones]; bool apart; int16_t joint2[mood::kBones], up2[mood::kBones]; tail::Q q2[mood::kBones]; } face;   // the ten bones of the expressions; older models have none. APART: the right half has ten of its own
-    struct { bool there; int n; int16_t joint[character::kFace], up[character::kFace]; tail::Q q[character::kFace]; tail::V place[character::kFace], way[character::kFace][mood::kShut]; } look;   // a face for expressions from the character's own file, parents first
+    struct { bool there; int n; int16_t joint[character::kFace], up[character::kFace]; tail::Q q[character::kFace]; tail::V place[character::kFace], way[character::kFace][character::kShapes]; float shut[mood::kWholes]; } look;   // a face for expressions from the character's own file, parents first
     int16_t jaw; tail::Q jawRest;   // the jaw against its parent, for the log
     int16_t focus[3];   // q: their turns at rest
     static constexpr int kMine = 160;
@@ -134,7 +140,7 @@ struct Plan {
     struct { bool there; int16_t of, bone, over; tail::Place way; float size[3]; } lamp;   // the bone the ankle tracker's light hangs on
     struct { bool there; int16_t of, bone[3], over; tail::Place way, own[2]; float size[3][3]; } chest[2];   // the breast's bone, a muscle to the game, and the two under it
     // Parts only an avatar has. The game's own Jason or Lucia, beside an avatar in the other's place, has none and is left as the game has it.
-    bool avatar() const { return tail || file >= 0 || hair.chains || eyes.there || look.there || wear.there || piece.there; }
+    bool avatar() const { return tail || file >= 0 || hair.chains || eyes.there || look.there || wear.there || piece.there || added.chains; }
     struct { bool there; int16_t chest, joint[2][3], up[2][3]; tail::Q q[2][3], rest; tail::V off; int16_t of[wardrobe::kCopies], spare[wardrobe::kCopies], over[wardrobe::kCopies]; tail::Place way[wardrobe::kCopies]; float size[wardrobe::kCopies][3], own[wardrobe::kCopies][3], wing[2][3][3]; } wear;   // wings and clothes; way: a copy against its bone at rest
 };
 // A body as the scripts saw it last.
@@ -142,7 +148,7 @@ struct Body {
     double turned;                // radians, all turns added up
     tail::V speed;                // world, metres a second
     float facing;                 // radians, 0 = north, left positive
-    bool limp, car, water, hide, indoors, handsBusy, freshHair, fresh; // fresh: put somewhere else since the last pass
+    bool limp, car, water, hide, indoors, handsBusy, freshHair, freshAdded, fresh; // fresh: put somewhere else since the last pass
 };
 // A ragdoll is written into the skeleton after our place, so there the tail hangs on the hips as that last left them.
 struct Last { bool good; Entry hips, up[2 * tail::N]; };
@@ -235,6 +241,12 @@ struct Track {
     float armFree = 1;            // 0: the hands are needed for something else
     std::atomic_flag hairBusy = ATOMIC_FLAG_INIT;   // guards what follows
     hair::Chain lock[hair::kChains];
+    chain::Chain added[chain::kChains];             // under addedBusy, as the next three
+    const uint8_t* addedOf = nullptr;
+    double addedAt = 0, addedTurned = 0;
+    float addedDt = 0;
+    std::atomic_flag addedBusy = ATOMIC_FLAG_INIT;
+    std::atomic<float> addedBent{0}, addedMost{0};  // for the log
     const uint8_t* hairOf = nullptr;
     float laidDown = 0;           // 0 as the model has them, 1 folded under a roof
     double hairAt = 0, hairTurned = 0, flickAt[hair::kChains]{};
@@ -703,6 +715,64 @@ void hairs(Track& tr, const Plan& plan, Entry* local, Entry* object, const SlotO
     tr.hairMs += cost, tr.hairMost = std::fmax(tr.hairMost, cost), tr.hairBent = std::fmax(tr.hairBent, bent), ++tr.hairPasses;
 }
 
+// The parts a character's maker added. After everything that moves the body's own bones, as they hang on any of them.
+std::atomic<int> g_added[2 + kNew][chain::kGroups][chain::kValues];   // the settings: Jason's file, Lucia's, then the new characters'
+const character::Own& ownOf(const Plan& p) { return p.file >= 0 ? g_new[p.file].own : g_own[p.who]; }
+int addedSlot(const Plan& p) { return p.file >= 0 ? 2 + p.file : p.who; }
+template <class SlotOf>
+void addedParts(Track& tr, const Plan& plan, Entry* local, Entry* object, const SlotOf& slotOf) {
+    using namespace tail;
+    if (tr.addedBusy.test_and_set(std::memory_order_acquire)) return;
+    struct Free { std::atomic_flag& f; ~Free() { f.clear(std::memory_order_release); } } freeIt{tr.addedBusy};
+    const double t0 = nowMs();
+    Body body;
+    {
+        Hold h;
+        body = tr.body;
+        tr.body.freshAdded = false;
+    }
+    freshen(tr, body);
+    const double gone = tr.addedAt > 0 ? (t0 - tr.addedAt) / 1000 : 1;
+    if (body.freshAdded || tr.addedOf != plan.skel) {
+        for (chain::Chain& c : tr.added) c.live = false;
+        tr.addedOf = plan.skel, tr.addedTurned = body.turned;
+    }
+    chain::Input in{};
+    in.dt = float(gone), in.turn = float(body.turned - tr.addedTurned);
+    tr.addedDt = tr.addedDt <= 0 || in.dt > 0.3f ? in.dt : tr.addedDt + (in.dt - tr.addedDt) * 0.2f;
+    if (tr.evenBeat.load(std::memory_order_relaxed) && in.dt <= 0.3f && in.dt < tr.addedDt * 2.5f) in.dt = tr.addedDt;
+    tr.addedAt = t0, tr.addedTurned = body.turned;
+    const float c = std::cos(-body.facing), s = std::sin(-body.facing);
+    in.speed = body.limp ? V{0, 0, 0} : V{c * body.speed.x - s * body.speed.y, s * body.speed.x + c * body.speed.y, body.speed.z};
+    in.share = body.car ? (body.indoors ? 0.1f : 0.4f) : 1.f;
+    for (in.bodies = 0; in.bodies < plan.added.bodies; ++in.bodies) {
+        const auto& b = plan.added.body[in.bodies];
+        const int k = slotOf(b.anchor);
+        if (k < 0) break;
+        const Q q = norm(qOf(object[k]));
+        in.body[in.bodies] = {vOf(object[k]) + rot(q, b.a), vOf(object[k]) + rot(q, b.b)};
+    }
+    if (in.bodies < plan.added.bodies) in.bodies = 0;
+    const int slot = addedSlot(plan);
+    for (int i = 0; i < plan.added.chains; ++i) {
+        const auto& one = plan.added.one[i];
+        const int anchor = slotOf(one.anchor);
+        int k[chain::kJoints], up[chain::kJoints];
+        bool all = anchor >= 0;
+        for (int j = 0; all && j < one.shape.n; ++j) all = (k[j] = slotOf(one.joint[j])) >= 0 && (up[j] = slotOf(one.up[j])) >= 0;
+        if (!all) continue;
+        in.anchor = {norm(qOf(object[anchor])), vOf(object[anchor])};
+        for (int v = 0; v < chain::kValues; ++v) in.value[v] = g_added[slot][one.group][v].load(std::memory_order_relaxed);
+        Place out[chain::kJoints];
+        if (!tr.added[i].step(one.shape, in, out)) continue;
+        for (int j = 0; j < one.shape.n; ++j) setBone(local[k[j]], object[k[j]], object[up[j]], out[j].q, out[j].t);
+        if (tr.added[i].bent > tr.addedBent.load(std::memory_order_relaxed)) tr.addedBent.store(tr.added[i].bent, std::memory_order_relaxed);
+        tr.added[i].bent = 0;
+    }
+    const float cost = float(nowMs() - t0);
+    if (cost > tr.addedMost.load(std::memory_order_relaxed)) tr.addedMost.store(cost, std::memory_order_relaxed);
+}
+
 // A face from the character's own file: any number of bones that slide on the head, each with a way for every shape it takes part in.
 template <class SlotOf>
 void ownFace(Track& tr, const Plan& plan, Entry* local, Entry* object, const SlotOf& slotOf) {
@@ -722,7 +792,7 @@ void ownFace(Track& tr, const Plan& plan, Entry* local, Entry* object, const Slo
     V at[character::kFace];
     for (int i = 0; i < plan.look.n; ++i) {
         at[i] = plan.look.place[i];
-        for (int s = 0; s < mood::kShut; ++s) at[i] = at[i] + plan.look.way[i][s] * tr.face.now[s];
+        for (int s = 0; s < character::kShapes; ++s) at[i] = at[i] + plan.look.way[i][s] * (s < mood::kShut ? tr.face.now[s] : tr.face.whole[s - mood::kShut]);
         if (!ok(at[i])) return tr.face = mood::Face{}, void();
     }
     for (int i = 0; i < plan.look.n; ++i) setBone(local[k[i]], object[k[i]], object[up[i]], norm(mul(turn, plan.look.q[i])), vOf(object[head]) + rot(turn, at[i]));
@@ -806,7 +876,12 @@ void lookAbout(Track& tr, const Plan& plan, Entry* local, Entry* object, const S
         const bool asleep = in.shut || in.hold == eyes::kShut;
         tr.face.step(in.dt, asleep && !body.limp ? 0 : tr.mood.load(std::memory_order_relaxed), g_faceOn.load(std::memory_order_relaxed) ? set(kStrength) * tr.moodHow.load(std::memory_order_relaxed) : 0.f, set(kChange));
         in.mood = tr.face.now[mood::kShut];
-    } else if (plan.look.there) in.mood = tr.face.now[mood::kShut];   // ownFace() has taken the step
+    } else if (plan.look.there) {   // ownFace() has taken the step
+        in.mood = tr.face.now[mood::kShut];
+        float whole = 0;
+        for (int i = 0; i < mood::kWholes; ++i) whole += plan.look.shut[i] * tr.face.whole[i];
+        in.mood = std::fmax(in.mood, whole);
+    }
     if (const float lid = tr.lidShut.load(std::memory_order_relaxed); lid >= 0) in.ruled = true, in.lid[0] = lid, in.lid[1] = std::fmax(0.f, tr.lidShutR.load(std::memory_order_relaxed));
     in.apart = plan.face.there && plan.face.apart;
     tr.eye.step(t, in, off, ball);
@@ -1157,6 +1232,7 @@ void work(Track& tr, const Plan& plan, uint8_t* skel) {
     if (plan.piece.there) dressPiece(tr, plan, local, object, slotOf);
     if (plan.lamp.there) holdLamp(plan, local, object, slotOf);
     if (plan.wear.there) dress(tr, plan, local, object, slotOf, size < 1.f && g_headOf.load(std::memory_order_relaxed) == skel);
+    if (plan.added.chains) addedParts(tr, plan, local, object, slotOf);
     if (g_bones.load(std::memory_order_relaxed)) showBones(tr, plan, object, slotOf);
     if (!(size < 1.f) || g_headOf.load(std::memory_order_relaxed) != skel) return;
     const int h = slotOf(plan.head);
@@ -1474,6 +1550,11 @@ bool makePlan(const uint8_t* skel, Plan& p, int who) {
         for (int i = 0; fits && i < o.parts; ++i) for (int c = 0; fits && c < o.part[i].n; ++c) fits = stands(o.part[i].tag[c], skull, o.part[i].place[c]);
         for (int i = 0; fits && o.eyes && i < eyes::kBones; ++i) if (o.eye.tag[i]) fits = stands(o.eye.tag[i], skull, o.eye.place[i]);
         for (int i = 0; fits && i < o.faces; ++i) fits = stands(o.face[i].tag, skull, o.face[i].place);
+        for (int i = 0; fits && i < o.chains; ++i) {
+            const int a = find(o.chain[i].anchor);
+            fits = a >= 0;
+            for (int c = 0; fits && c < o.chain[i].n; ++c) fits = stands(o.chain[i].tag[c], rest(a), o.chain[i].place[c]);
+        }
         if (fits) p.file = k, p.set = kCustom;
     }
     const character::Own& own = p.file >= 0 ? g_new[p.file].own : g_own[who];
@@ -1507,6 +1588,47 @@ bool makePlan(const uint8_t* skel, Plan& p, int who) {
             one.shape.fold = {axis.x * sh, axis.y * sh, axis.z * sh, std::cos(half)};
         }
         p.hair.one[p.hair.chains++] = one;
+    }
+
+    // The parts the maker added, each on its own bone of the body.
+    p.added.chains = p.added.bodies = 0;
+    for (int i = 0; i < own.arounds; ++i) {
+        const int b = find(own.around[i].anchor);
+        if (b < 0) continue;
+        const Q back = conj(rest(b).q);
+        p.added.body[p.added.bodies++] = {int16_t(b), rot(back, own.around[i].a), rot(back, own.around[i].b)};
+    }
+    for (int i = 0; i < own.chains; ++i) {
+        const chain::Table& t = own.chain[i];
+        Plan::AddedPlan::One& one = p.added.one[p.added.chains];
+        one = {};
+        const int a = find(t.anchor);
+        if (a < 0) continue;
+        const Place from = rest(a);
+        const Q back = conj(from.q);
+        one.group = t.group, one.anchor = int16_t(a), one.shape.n = t.n, one.shape.tip = rot(back, t.tip);
+        bool here = true;
+        for (int j = 0; here && j < t.n; ++j) {
+            const int b = find(t.tag[j]);
+            here = b >= 0 && g_parents[b] >= 0 && len(rest(b).t - from.t - t.place[j]) < 0.01f;
+            if (here) one.joint[j] = int16_t(b), one.up[j] = g_parents[b], one.shape.joint[j] = {norm(mul(back, rest(b).q)), rot(back, rest(b).t - from.t)};
+        }
+        if (!here) continue;
+        for (int j = 0, k = 0; k < own.arounds && p.added.bodies == own.arounds; j = 0, ++k) for (; j < t.n; ++j) {
+            const chain::Around& o = own.around[k];
+            const Place of = rest(find(o.anchor));
+            const V e = from.t + (j + 1 < t.n ? t.place[j + 1] : t.tip), la = of.t + o.a, line = o.b - o.a;
+            const float l2 = dot(line, line), at = l2 > 1e-8f ? std::fmax(0.f, std::fmin(1.f, dot(e - la, line) / l2)) : 0.f;
+            one.shape.keepOff[j][k] = std::fmin(o.radius, 0.98f * len(e - la - line * at));
+        }
+        bool up_ = a == p.head;
+        for (int k = 0; k < p.under; ++k) up_ |= p.below[k] == a;
+        if (up_) for (int j = 0; j < t.n && p.under < kMaxUnder; ++j) {   // in first person it goes with the head
+            bool in_ = false;
+            for (int k = 0; k < p.under; ++k) in_ |= p.below[k] == one.joint[j];
+            if (!in_) p.below[p.under++] = one.joint[j];
+        }
+        ++p.added.chains;
     }
 
     // Wings and clothes: all six wing bones where this model has them, and every copy with its bone.
@@ -1610,6 +1732,7 @@ bool makePlan(const uint8_t* skel, Plan& p, int who) {
     // The expressions' bones: all ten at their one place, or this is a model from before.
     // From the character's own file: every bone of its lines where the model has it and nothing else moves it, or none.
     p.look.there = own.faces > 0, p.look.n = 0;
+    for (int i = 0; i < mood::kWholes; ++i) p.look.shut[i] = own.shut[i];
     for (int b = 0; b < p.bones && p.look.there; ++b) {   // in the skeleton's order: a bone's parent has the lower number
         for (int i = 0; i < own.faces; ++i) {
             if (find(own.face[i].tag) != b) continue;
@@ -1620,7 +1743,7 @@ bool makePlan(const uint8_t* skel, Plan& p, int who) {
             if (!fits) { p.look.there = false; break; }
             const int to = p.look.n++;
             p.look.joint[to] = int16_t(b), p.look.up[to] = g_parents[b], p.look.q[to] = at.q, p.look.place[to] = own.face[i].place;
-            for (int s = 0; s < mood::kShut; ++s) p.look.way[to][s] = own.face[i].way[s];
+            for (int s = 0; s < character::kShapes; ++s) p.look.way[to][s] = own.face[i].way[s];
         }
     }
     p.look.there = p.look.there && p.look.n == own.faces;
@@ -1655,6 +1778,7 @@ bool makePlan(const uint8_t* skel, Plan& p, int who) {
         p.mine[at] = int16_t(b), ++p.mines;
     };
     for (int c = 0; c < p.hair.chains; ++c) for (int j = 0; j < p.hair.one[c].shape.n; ++j) add(p.hair.one[c].joint[j]);
+    for (int c = 0; c < p.added.chains; ++c) for (int j = 0; j < p.added.one[c].shape.n; ++j) add(p.added.one[c].joint[j]);
     if (p.eyes.there) for (int i = 0; i < eyes::kBones; ++i) add(p.eyes.joint[i]);
     if (p.face.there) for (int i = 0; i < mood::kBones; ++i) { add(p.face.joint[i]); if (p.face.apart) add(p.face.joint2[i]); }
     if (p.look.there) for (int i = 0; i < p.look.n; ++i) add(p.look.joint[i]);
@@ -1796,9 +1920,16 @@ void carryOver() {
     say(good ? "settings: %d saved under an old name are taken over" : "settings: %d are saved under an old name and could not be taken over", moved);
 }
 
+void normalAdded(int slot) {     // the settings as the character's file has them
+    const character::Own& o = slot < 2 ? g_own[slot] : g_new[slot - 2].own;
+    for (int g = 0; g < chain::kGroups; ++g) for (int v = 0; v < chain::kValues; ++v) g_added[slot][g][v].store(o.group[g].value[v]);
+}
+
 // A character's own numbers, in the mods folder. Read once, before the first body is looked at. An older importer wrote them to
 // the folder VicePhysics, which counts as long as there is none with the new name.
-void readCharacters() {
+std::atomic_flag g_read = ATOMIC_FLAG_INIT;
+void readCharacters() {          // the menu needs the names of the added parts too, and either may come first
+    if (g_read.test_and_set()) return;
     char path[600];
     char* cut = modsFolder(path);
     if (!cut) return;
@@ -1873,6 +2004,12 @@ void planShow(Plan& p) {
         const Place& last = p.shape.joint[N - 1];
         piece(p.joint[N - 1], -1, bones::kMoves, rot(conj(last.q), p.shape.tip - last.t), true);
     }
+    for (int i = 0; i < p.added.chains; ++i) {
+        const auto& o = p.added.one[i];
+        for (int j = 0; j + 1 < o.shape.n; ++j) piece(o.joint[j], o.joint[j + 1], bones::kMoves);
+        const Place& last = o.shape.joint[o.shape.n - 1];
+        piece(o.joint[o.shape.n - 1], -1, bones::kMoves, rot(conj(last.q), o.shape.tip - last.t), true);
+    }
     for (int i = 0; i < p.hair.chains; ++i) {
         const HairPlan::One& o = p.hair.one[i];
         if (o.shape.n > 1) piece(o.joint[0], o.joint[1], bones::kMoves);
@@ -1909,8 +2046,9 @@ void sayBones(const Plan& p, double took, const char* who) {
     say("%s: %d bones, %d under the head, read in %.1f ms", who, p.bones, p.under, took);
     if (p.hair.chains) say("ears and hair found: %d chains", p.hair.chains);
     else say("no moving ears or hair on this model");
+    if (const int all = ownOf(p).chains) say("added parts found: %d of %d chains in %d groups, kept off %d parts of the body", p.added.chains, all, ownOf(p).groups, p.added.bodies);
     say(p.face.there && p.face.apart ? "eyes found, and a face for expressions, each eye with lids of its own" : p.face.there ? "eyes found, and a face for expressions" : p.eyes.there ? "eyes found" : "no moving eyes on this model");
-    if (const int faces = (p.file >= 0 ? g_new[p.file].own : g_own[p.who]).faces) say(p.look.there ? "a face for expressions found, from the character's own file: %d bones" : "the face in the character's own file doesn't fit this model (%d bones)", faces);
+    if (const int faces = (p.file >= 0 ? g_new[p.file].own : g_own[p.who]).faces) say(p.look.there ? "a face for expressions found, from the character's own file: %d bones, parts or whole ones" : "the face in the character's own file doesn't fit this model (%d bones)", faces);
     if (p.wear.there) say("wings and two outfits found");
     if (p.lamp.there) say("the ankle tracker's light has its own place on the shin");
     if (p.piece.there) say("clothing that comes off found: %d bones", p.piece.n);
@@ -2457,6 +2595,7 @@ void motion(Track& tr) {
         // put elsewhere, or turned further in one frame than a body turns by itself (a cut in a scene): the tail starts from rest
         b.fresh = tr.body.fresh || way >= kJump || std::fabs(d) > kCut;
         b.freshHair = tr.body.freshHair || way >= kJump || std::fabs(d) > kCut;
+        b.freshAdded = tr.body.freshAdded || way >= kJump || std::fabs(d) > kCut;
         if (way >= kJump || std::fabs(d) > kCut) b.speed = {0, 0, 0};
         tr.body = b;
     }
@@ -2838,7 +2977,7 @@ void scriptMain() {
         WAIT(1000);
         t0 = nowMs();
     }
-    say("0.15.1 ready: tiny head in first person, moving tail on every Jason and Lucia (hook put in in %.1f ms)", nowMs() - t0);
+    say("0.16.0-rc1 ready: tiny head in first person, moving tail on every Jason and Lucia (hook put in in %.1f ms)", nowMs() - t0);
 
     Track& mine = g_track[0];
     int lastMode = -9, reports = 0, eyeTold = 0, gazeTold = 0;
@@ -3000,6 +3139,7 @@ void scriptMain() {
                 hairMs = mine.hairMs, hairMost = mine.hairMost, hairBent = mine.hairBent, hairs_ = mine.hairPasses;
                 mine.hairMs = mine.hairMost = 0, mine.hairBent = 0, mine.hairPasses = 0;
             }
+            if (const float took = mine.addedMost.exchange(0), bent = mine.addedBent.exchange(0); took > 0) say("added parts: bent up to %.0f degrees, at most %.3f ms a pass", bent * 57.3f, took);
             if (hairs_) say("ears and hair: %u passes, bent up to %.0f degrees, %.3f ms a pass (most %.3f)", hairs_, hairBent * 57.3f, hairMs / hairs_, hairMost);
             decltype(mine.beat) beat;
             { Hold h; beat = mine.beat, mine.beat = {}; }
@@ -3116,6 +3256,26 @@ void KEROSENE_CALL onResetHands(void*) {
     if (g_handRow[1]) g_kero->item_set_int(g_kero->context, g_handRow[1], kReachUp);
     g_kero->notify(g_kero->context, "Eating and Drinking: back to normal");
 }
+struct AddedRow { const char* label; const char* what; const char* fmt; int low, high, step; };
+constexpr AddedRow kAddedRow[chain::kValues] = {{"", "Off: it stays still, in its own shape.", "", 0, 1, 1},
+    {"Stiffness", "How strongly it is pulled back to its shape. Low: soft and slow.", "%d%%", 1, 90, 1},
+    {"Bounce", "How much it keeps swinging. 0: none.", "%d%%", 0, 95, 5},
+    {"Follow the Body", "How much it goes along with the body. 0: it is left behind, 100: only the body's own movements swing it.", "%d%%", 0, 100, 5},
+    {"Gravity", "How much it hangs down. Below 0: it rises.", "%d%%", -100, 100, 5},
+    {"Maximum Bend", "How far each joint may bend.", "%d deg", 5, 120, 5}};
+KeroItem g_addedItem[2 + kNew][chain::kGroups][chain::kValues];
+void KEROSENE_CALL onAdded(void* user, int32_t v) { static_cast<std::atomic<int>*>(user)->store(v); }
+void KEROSENE_CALL onResetAdded(void* user) {
+    const auto slot = static_cast<int>(reinterpret_cast<intptr_t>(user));
+    if (slot < 0 || slot >= 2 + kNew) return;
+    normalAdded(slot);
+    if (!g_kero) return;
+    const character::Own& o = slot < 2 ? g_own[slot] : g_new[slot - 2].own;
+    for (int g = 0; g < o.groups; ++g) for (int i = 0; i < chain::kValues; ++i)
+        if (const KeroItem row = g_addedItem[slot][g][i])      // the menu's own setter for each kind of row: the other does nothing
+            i == chain::kOn ? g_kero->item_set_toggle(g_kero->context, row, o.group[g].value[i]) : g_kero->item_set_int(g_kero->context, row, o.group[g].value[i]);
+    g_kero->notify(g_kero->context, "Added parts: back to normal");
+}
 KeroItem g_moodRow[kOwners], g_faceRow[kOwners][kFaceSettings];
 void KEROSENE_CALL onResetFace(void* user) {
     const auto w = static_cast<int>(reinterpret_cast<intptr_t>(user)) % kOwners;
@@ -3130,6 +3290,8 @@ void KEROSENE_CALL onResetFace(void* user) {
     if (g_kero) g_kero->notify(g_kero->context, line);
 }
 void allNormal() {
+    readCharacters();
+    for (int i = 0; i < 2 + kNew; ++i) normalAdded(i);
     for (int w = 0; w < kOwners; ++w) for (int i = 0; i < kSettings; ++i) g_set[w][i].store(normalOf(w, i));
     g_clean.store(1), g_wings.store(1), g_wingMove.store(100), g_clothes.store(0), g_piece[0].store(1), g_piece[1].store(1), g_floaty.store(0), g_tailOn.store(1), g_hideHead.store(1), g_hideTail.store(1), g_foldEars.store(1), g_phoneView.store(1), g_hideBoat.store(0), g_hideBike.store(0);
     g_reachOn.store(1), g_reachOut.store(kReachOut), g_reachUp.store(kReachUp);
@@ -3142,13 +3304,13 @@ void allNormal() {
 
 // The id stays the old one: Kerosene keeps the values and the on/off switch under it, and turns away a second add-on with the same id,
 // so the old file beside this one gets no page.
-KEROSENE_ADDON_MANIFEST("local.vicephysics", "ViceDynamics", "0.15.1", 1);
+KEROSENE_ADDON_MANIFEST("local.vicephysics", "ViceDynamics", "0.16.0-rc1", 1);
 extern "C" KEROSENE_EXPORT int32_t KEROSENE_CALL kerosene_addon_info(KeroseneAddonInfoV1* out) {
     if (!out) return KEROSENE_BAD_ARG;
     out->abi_major = KEROSENE_ADDON_ABI_MAJOR, out->abi_minor = 1, out->flags = 0;
     snprintf(out->id, sizeof out->id, "local.vicephysics");
     snprintf(out->name, sizeof out->name, "ViceDynamics");
-    snprintf(out->version, sizeof out->version, "0.15.1");
+    snprintf(out->version, sizeof out->version, "0.16.0-rc1");
     return KEROSENE_OK;
 }
 static const char* const kBonesOf[] = {"Yours", "Both"};
@@ -3223,6 +3385,31 @@ extern "C" KEROSENE_EXPORT int32_t KEROSENE_CALL kerosene_addon_init(const Keros
     for (int w = 0; w < kOwners; ++w) if (!(dynamics[w] = api->menu_create(c, kDynamics[w]))) return KEROSENE_ERROR;
     for (int w = 0; w < kOwners; ++w)
         if (!tailPage(dynamics[w], 0, w) || (hairOn() && !tailPage(dynamics[w], 1, w)) || !eyePage(dynamics[w], w) || !facePage(dynamics[w], w)) return KEROSENE_ERROR;   // ears and hair only once the models have them
+    // The parts a character's maker added: a page for each character that has some.
+    int pages = 0;
+    for (int slot = 0; slot < 2 + g_news && pages < 12; ++slot) {   // Kerosene takes 32 pages
+        const character::Own& o = slot < 2 ? g_own[slot] : g_new[slot - 2].own;
+        if (!o.chains) continue;
+        char title[100];
+        if (slot < 2) snprintf(title, sizeof title, "%s's Added Parts", slot ? "Lucia" : "Jason");
+        else snprintf(title, sizeof title, "Added Parts: %s", g_new[slot - 2].name);
+        const KeroMenu added = api->menu_create(c, title);
+        if (!added) return KEROSENE_ERROR;
+        ++pages;
+        for (int g = 0; g < o.groups; ++g) for (int i = 0; i < chain::kValues; ++i) {
+            const AddedRow& r = kAddedRow[i];
+            char label[90], what[300], normal[20];
+            if (i == chain::kOn) snprintf(label, sizeof label, "%s", o.group[g].name);
+            else snprintf(label, sizeof label, "%s: %s", o.group[g].name, r.label);
+            if (i == chain::kOn) snprintf(normal, sizeof normal, "on");
+            else snprintf(normal, sizeof normal, r.fmt, o.group[g].value[i]);
+            snprintf(what, sizeof what, "%s Default: %s.", r.what, normal);
+            g_addedItem[slot][g][i] = keep(i == chain::kOn ? api->add_toggle(c, added, label, what, 1, onSwitch, &g_added[slot][g][i])
+                                                           : api->add_int(c, added, label, what, o.group[g].value[i], r.low, r.high, r.step, r.fmt, onAdded, &g_added[slot][g][i]));
+        }
+        api->add_action(c, added, "Reset to Normal", "Puts every value on this page back to what the importer saved.", onResetAdded, reinterpret_cast<void*>(intptr_t(slot)));
+        api->add_link(c, dynamics[slot < 2 ? slot : kCustom], title, "Parts added to this character in the importer. Changes count at once and are kept.", added);
+    }
     const KeroMenu page = api->menu_create(c, "Eating and Drinking");
     if (!page) return KEROSENE_ERROR;
     keep(api->add_toggle(c, page, "Hands Reach the Mouth", "Off: the hand stops where a person's mouth would be. Default: on.", 1, onSwitch, &g_reachOn));

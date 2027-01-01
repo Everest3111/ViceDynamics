@@ -14,6 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/Everest3111/ViceDynamics/releases/latest"><img src="docs/badge-v0.15.1.svg" alt="Release: v0.15.1"></a>
+  <a href="https://github.com/Everest3111/ViceDynamics/releases/tag/v0.16.0-rc1"><img src="docs/badge-v0.16.0-rc1.svg" alt="Pre-release: v0.16.0-rc1"></a>
 </p>
 
 <p align="center"><img src="docs/importer-preview.gif" width="640" alt="A blue and a pink dummy standing, walking and running with their bones shown, the tails, ears and hair moving"></p>
@@ -55,6 +56,10 @@ It is an **optional plugin for [VicePeds Continued](https://github.com/Everest31
 | **Ears** | Bob with your steps, blow back at speed, and flick by themselves now and then |
 | **Mane and hair** | Swing as you move, and stream back on bikes and boats |
 | **Wings** (new) | Sway when you walk, lie back in a run, open in a long fall. Hidden in closed vehicles, or switched off |
+
+**Added parts** (new in 0.16.0-rc1, for characters from the [importer](https://github.com/Everest3111/VicePeds-Continued/blob/main/docs/IMPORTER.md))
+
+Any other bone can move too: a cape, a skirt, a chest fluff, and the spring bones of a VRM. Every part has a switch and five sliders in the menu, under **Added Parts** with the character's name.
 
 **Eye simulation** (new, for characters with [eye bones](docs/MODELS.md#eyes-up-to-five-bones))
 

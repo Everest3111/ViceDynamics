@@ -168,6 +168,10 @@ face frown     CDE7  -0.03 -0.14 0.02  0 0 -0.009
 
 ## The settings file
 
+> **New in 0.16.0-rc1:** lines for added parts, which the importer writes by itself. `group` has the part's five values and its name, `chain` a row of bones that belongs to a part,
+> `around` a round shape the parts stay out of. `face` also takes whole expressions (`happy`, `angry`, `sad`, `surprised`, `relaxed`), and `shut happy 1` says how far one shuts the eyes.
+> Write one of these by hand only if you know the importer's output: open a file it made to see them.
+>
 > It passes the tests outside the game and has been played with an avatar and a test dummy. The lines for the eyes and the face are new in 0.15.0.
 
 A plain text file with your character's numbers, so you don't have to change the source: `mods\ViceDynamics\jason.txt` for the
