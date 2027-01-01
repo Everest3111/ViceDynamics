@@ -1443,6 +1443,41 @@ bool hairOn() { return hair::kReal; }
 uint8_t g_records[kMaxBones * 0x50];
 int16_t g_parents[kMaxBones];
 
+// Where a bone is at rest, in the body.
+tail::Place restOf(const uint8_t* records, const int16_t* parents, int bone) {
+    using namespace tail;
+    Place at{{0, 0, 0, 1}, {0, 0, 0}};
+    for (int b = bone; b >= 0; b = parents[b]) {
+        float f[12];
+        memcpy(f, records + size_t(b) * 0x50, 48);
+        const Q q{f[0], f[1], f[2], f[3]};
+        at.t = V{f[4], f[5], f[6]} + rot(q, V{at.t.x * f[8], at.t.y * f[9], at.t.z * f[10]});
+        at.q = norm(mul(q, at.q));
+    }
+    return at;
+}
+// Is this the body a new character's file is about? Only when all its bones stand where the file says.
+template <class Find, class Rest>
+bool bodyOf(const character::Own& o, int pelvis, int head, const Find& find, const Rest& rest) {
+    using namespace tail;
+    const auto stands = [&](int tag, const Place& from, const V& place) {
+        const int b = find(tag);
+        return b > 0 && len(rest(b).t - from.t - place) < 0.01f;
+    };
+    const Place hips = rest(pelvis), skull = rest(head);
+    if (o.tail && !(stands(kTailTag[0], hips, o.first) && stands(kTailTag[N - 1], hips, o.last))) return false;
+    for (int i = 0; i < o.parts; ++i) for (int c = 0; c < o.part[i].n; ++c) if (!stands(o.part[i].tag[c], skull, o.part[i].place[c])) return false;
+    for (int i = 0; o.eyes && i < eyes::kBones; ++i) if (o.eye.tag[i] && !stands(o.eye.tag[i], skull, o.eye.place[i])) return false;
+    for (int i = 0; i < o.faces; ++i) if (!stands(o.face[i].tag, skull, o.face[i].place)) return false;
+    for (int i = 0; i < o.chains; ++i) {
+        const int a = find(o.chain[i].anchor);
+        if (a < 0) return false;
+        const Place from = rest(a);
+        for (int c = 0; c < o.chain[i].n; ++c) if (!stands(o.chain[i].tag[c], from, o.chain[i].place[c])) return false;
+    }
+    return true;
+}
+
 // The skeleton's bones as the pose threads need them; false when anything about it looks wrong. Every table is read in one go.
 bool makePlan(const uint8_t* skel, Plan& p, int who) {
     memset(&p, 0, sizeof p);
@@ -1495,17 +1530,7 @@ bool makePlan(const uint8_t* skel, Plan& p, int who) {
         }
 
     using namespace tail;
-    auto rest = [&](int bone) {
-        Place at{{0, 0, 0, 1}, {0, 0, 0}};
-        for (int b = bone; b >= 0; b = g_parents[b]) {
-            float f[12];
-            memcpy(f, g_records + size_t(b) * 0x50, 48);
-            const Q q{f[0], f[1], f[2], f[3]};
-            at.t = V{f[4], f[5], f[6]} + rot(q, V{at.t.x * f[8], at.t.y * f[9], at.t.z * f[10]});
-            at.q = norm(mul(q, at.q));
-        }
-        return at;
-    };
+    auto rest = [&](int bone) { return restOf(g_records, g_parents, bone); };
     auto sizeOf = [&](int bone, float* to) {   // its size at rest, with those of the bones it hangs from
         to[0] = to[1] = to[2] = 1;
         for (int b = bone; b >= 0; b = g_parents[b]) {
@@ -1545,16 +1570,7 @@ bool makePlan(const uint8_t* skel, Plan& p, int who) {
     };
     for (int k = 0; k < g_news && p.file < 0; ++k) {
         const character::Own& o = g_new[k].own;
-        bool fits = o.who == who;
-        if (fits && o.tail) fits = stands(kTailTag[0], rest(p.pelvis), o.first) && stands(kTailTag[N - 1], rest(p.pelvis), o.last);
-        for (int i = 0; fits && i < o.parts; ++i) for (int c = 0; fits && c < o.part[i].n; ++c) fits = stands(o.part[i].tag[c], skull, o.part[i].place[c]);
-        for (int i = 0; fits && o.eyes && i < eyes::kBones; ++i) if (o.eye.tag[i]) fits = stands(o.eye.tag[i], skull, o.eye.place[i]);
-        for (int i = 0; fits && i < o.faces; ++i) fits = stands(o.face[i].tag, skull, o.face[i].place);
-        for (int i = 0; fits && i < o.chains; ++i) {
-            const int a = find(o.chain[i].anchor);
-            fits = a >= 0;
-            for (int c = 0; fits && c < o.chain[i].n; ++c) fits = stands(o.chain[i].tag[c], rest(a), o.chain[i].place[c]);
-        }
+        const bool fits = o.who == who && bodyOf(o, p.pelvis, p.head, find, rest);
         if (fits) p.file = k, p.set = kCustom;
     }
     const character::Own& own = p.file >= 0 ? g_new[p.file].own : g_own[who];
@@ -2677,24 +2693,37 @@ void motion(Track& tr) {
     }
 }
 
-// Does this body's skeleton have the tail? Its last tail bone then lies far from the first one, which carries it; in the game's own bodies it doesn't.
-bool hasTail(const uint8_t* part) {
-    static uint8_t records[1024 * 0x50];
-    const uint8_t* at = nullptr;
+// Does this body have something of ours? The tail: its last bone then lies far from the first one, which carries it; in the game's own bodies
+// it doesn't. Or it is a new character's: its tail may hang on other bones, or it has only ears, eyes or added parts.
+bool hasOurs(const uint8_t* part) {
+    static uint8_t records[1024 * 0x50];   // only the script's thread
+    static int16_t parents[1024];
+    const uint8_t *at = nullptr, *ups = nullptr;
     uint16_t count = 0;
     if (!rd(part + 0x6C, count) || !rd(part + 0x28, at) || count < 50 || count > 1024 || !copyFrom(records, at, size_t(count) * 0x50)) return false;
-    for (int i = 0; i < count; ++i) {
-        uint16_t t;
-        memcpy(&t, records + size_t(i) * 0x50 + 0x4A, 2);
-        if (t != kTailTag[tail::N - 1]) continue;
+    const auto find = [&](int tag) {
+        for (int i = 0; i < count; ++i) {
+            uint16_t t;
+            memcpy(&t, records + size_t(i) * 0x50 + 0x4A, 2);
+            if (t == tag) return i;
+        }
+        return -1;
+    };
+    if (const int tip = find(kTailTag[tail::N - 1]); tip >= 0) {
         tail::V v;
-        memcpy(&v, records + size_t(i) * 0x50 + 0x10, 12);
-        return tail::len(v) > 0.3f;
+        memcpy(&v, records + size_t(tip) * 0x50 + 0x10, 12);
+        if (tail::len(v) > 0.3f) return true;
     }
+    if (!g_news || !rd(part + 0x40, ups) || !copyFrom(parents, ups, size_t(count) * 2)) return false;
+    for (int i = 0; i < count; ++i) if (parents[i] >= i || parents[i] < -1) return false;
+    const int head = find(kHeadTag), pelvis = find(kPelvisTag);
+    if (head <= 0 || pelvis < 0) return false;
+    const auto rest = [&](int bone) { return restOf(records, parents, bone); };
+    for (int k = 0; k < g_news; ++k) if (bodyOf(g_new[k].own, pelvis, head, find, rest)) return true;
     return false;
 }
 
-// Every other Jason and Lucia, and every other character with our tail (the one in a menu's picture too): watched every frame, let go the moment they are gone.
+// Every other Jason and Lucia, and every other character with something of ours (the one in a menu's picture too): watched every frame, let go the moment they are gone.
 double g_listMs = 0, g_listMost = 0;
 uint32_t g_lists = 0;
 void others(const Ped& me, const uint8_t* mine) {
@@ -2711,7 +2740,7 @@ void others(const Ped& me, const uint8_t* mine) {
         int free_ = home;
         for (int i = 3; i >= 0; --i) if (!g_known[(home + i) & 255].part.load()) free_ = (home + i) & 255;
         g_known[free_].part.store(nullptr);
-        g_known[free_].tail.store(hasTail(part));
+        g_known[free_].tail.store(hasOurs(part));
         g_known[free_].part.store(part, std::memory_order_release);
         a.store(nullptr);
     }
@@ -2769,7 +2798,8 @@ void others(const Ped& me, const uint8_t* mine) {
         snprintf(who, sizeof who, "%s in the scene", whoIs(tr.model));
         const bool good = follow(tr, now, mayRead, who);
         if (now && was != now) mayRead = false;
-        if (good && tr.wasTail) motion(tr);
+        const Plan* plan = good ? tr.plan.load() : nullptr;
+        if (plan && plan->avatar()) motion(tr);   // ears, hair and added parts swing with the body too
     }
 }
 
@@ -2977,7 +3007,7 @@ void scriptMain() {
         WAIT(1000);
         t0 = nowMs();
     }
-    say("0.16.0-rc1 ready: tiny head in first person, moving tail on every Jason and Lucia (hook put in in %.1f ms)", nowMs() - t0);
+    say("0.16.0-rc2 ready: tiny head in first person, moving tail on every Jason and Lucia (hook put in in %.1f ms)", nowMs() - t0);
 
     Track& mine = g_track[0];
     int lastMode = -9, reports = 0, eyeTold = 0, gazeTold = 0;
@@ -3304,13 +3334,13 @@ void allNormal() {
 
 // The id stays the old one: Kerosene keeps the values and the on/off switch under it, and turns away a second add-on with the same id,
 // so the old file beside this one gets no page.
-KEROSENE_ADDON_MANIFEST("local.vicephysics", "ViceDynamics", "0.16.0-rc1", 1);
+KEROSENE_ADDON_MANIFEST("local.vicephysics", "ViceDynamics", "0.16.0-rc2", 1);
 extern "C" KEROSENE_EXPORT int32_t KEROSENE_CALL kerosene_addon_info(KeroseneAddonInfoV1* out) {
     if (!out) return KEROSENE_BAD_ARG;
     out->abi_major = KEROSENE_ADDON_ABI_MAJOR, out->abi_minor = 1, out->flags = 0;
     snprintf(out->id, sizeof out->id, "local.vicephysics");
     snprintf(out->name, sizeof out->name, "ViceDynamics");
-    snprintf(out->version, sizeof out->version, "0.16.0-rc1");
+    snprintf(out->version, sizeof out->version, "0.16.0-rc2");
     return KEROSENE_OK;
 }
 static const char* const kBonesOf[] = {"Yours", "Both"};

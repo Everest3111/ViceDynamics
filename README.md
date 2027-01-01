@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/Everest3111/ViceDynamics/releases/latest"><img src="docs/badge-v0.15.1.svg" alt="Release: v0.15.1"></a>
-  <a href="https://github.com/Everest3111/ViceDynamics/releases/tag/v0.16.0-rc1"><img src="docs/badge-v0.16.0-rc1.svg" alt="Pre-release: v0.16.0-rc1"></a>
+  <a href="https://github.com/Everest3111/ViceDynamics/releases/tag/v0.16.0-rc2"><img src="docs/badge-v0.16.0-rc2.svg" alt="Pre-release: v0.16.0-rc2"></a>
 </p>
 
 <p align="center"><img src="docs/importer-preview.gif" width="640" alt="A blue and a pink dummy standing, walking and running with their bones shown, the tails, ears and hair moving"></p>
